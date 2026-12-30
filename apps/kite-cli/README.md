@@ -112,4 +112,4 @@ To report a bug, suggest a change, or build `kite` from source, see [CONTRIBUTIN
 
 ## License
 
-Licensed under the [MIT License](../../THIRD_PARTY_NOTICES.md#native-cli).
+Licensed under the [MIT License](LICENSE).
