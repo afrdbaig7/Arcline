@@ -113,7 +113,3 @@ bun run dev
 ```
 
 For Docker development, run `docker compose -f ops/dev.docker-compose.yml up --build`. Use the native CLI on the host for interactive sign-in.
-
-## Notices
-
-[Third-party sources and licenses](THIRD_PARTY_NOTICES.md)
