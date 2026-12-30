@@ -1,0 +1,230 @@
+.auth {
+  min-height: 100dvh;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+.cover {
+  position: relative;
+  isolation: isolate;
+  border-right: 1px solid var(--stroke);
+  padding: 46px 5vw 64px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  background-color: #030403;
+}
+.cover img {
+  position: absolute;
+  right: -10%;
+  width: 110%;
+  max-width: none;
+  top: 47%;
+  transform: translateY(-50%);
+  z-index: -1;
+  mask-image: linear-gradient(transparent, #000 6%, #000 69%, transparent 99%);
+}
+.caption {
+  text-shadow: 0 1px 12px #000;
+}
+.caption h2,
+.auth h1 {
+  font-size: clamp(38px, 3.45vw, 64px);
+  font-weight: 550;
+  letter-spacing: -0.055em;
+  line-height: 1.07;
+}
+.caption h2 {
+  margin-top: 12px;
+}
+.panel {
+  padding: 120px 6vw;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  position: relative;
+}
+.back {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  top: 52px;
+  right: 6vw;
+  color: var(--muted);
+  font-size: 14px;
+}
+.auth form {
+  width: min(100%, 408px);
+}
+.auth h1 {
+  font-size: clamp(35px, 3.1vw, 49px);
+}
+.auth p {
+  margin: 12px 0 34px;
+  font-size: 15px;
+  color: var(--muted);
+}
+.auth label {
+  display: block;
+  font-size: 14px;
+  font-weight: 520;
+  margin-bottom: 9px;
+}
+.field {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 12px 0 16px;
+  border-radius: 12px;
+  color: var(--muted);
+  border: 1px solid #ffffff25;
+  background: var(--surface);
+}
+.field:focus-within {
+  border-color: var(--acid);
+}
+.field + label {
+  margin-top: 20px;
+}
+.field input {
+  height: 52px;
+  outline: 0;
+  color: white;
+  flex: 1;
+  min-width: 0;
+  font-size: 16px;
+}
+.auth .swap {
+  text-align: center;
+  margin: 24px 0 0;
+  font-size: 14px;
+}
+.swap button,
+.back:hover {
+  color: var(--acid);
+}
+@media (max-width: 800px) {
+  .auth {
+    grid-template-columns: 100%;
+    grid-template-rows: auto 1fr;
+  }
+  .cover {
+    padding: 25px var(--pad);
+    border-right: 0;
+    background: transparent;
+  }
+  .cover img,
+  .caption {
+    display: none;
+  }
+  .panel {
+    padding: 40px var(--pad) 100px;
+  }
+  .back {
+    top: -48px;
+  }
+}
+
+.orbit {
+  pointer-events: none;
+  position: absolute;
+  right: -10%;
+  top: 47%;
+  width: 114%;
+  aspect-ratio: 1.5;
+  transform: translateY(-50%);
+  z-index: -1;
+}
+.cover {
+  background:
+    radial-gradient(ellipse at center, #17240c, transparent 69%), #030403;
+}
+.cover img {
+  mix-blend-mode: screen;
+}
+.caption em {
+  font-style: normal;
+  color: var(--acid);
+}
+.auth h1 {
+  margin-top: 13px;
+  animation: rise 0.55s ease-out;
+}
+.wallet {
+  display: flex;
+  gap: 15%;
+  margin: -10px 0 24px;
+  border: 1px solid #c1fa5828;
+  background: linear-gradient(116deg, #c1fa5817, #121610);
+  border-radius: 14px;
+  padding: 16px 19px;
+  color: #b2bfab;
+  font-size: 12px;
+  animation: rise 0.5s 0.08s backwards;
+}
+.wallet b {
+  display: block;
+  font-size: clamp(18px, 2vw, 24px);
+  font-weight: 520;
+  color: var(--acid);
+  letter-spacing: -0.035em;
+  margin-top: 4px;
+  animation: rise 0.5s 0.24s backwards;
+}
+.field {
+  transition:
+    box-shadow 0.3s,
+    border-color 0.3s;
+  animation: rise 0.55s 0.14s backwards;
+}
+.field:focus-within {
+  box-shadow: 0 0 0 4px #c1fa5812;
+}
+.field:focus-within > svg {
+  color: var(--acid);
+}
+@keyframes rise {
+  from {
+    opacity: 0;
+    translate: 0 16px;
+    filter: blur(4px);
+  }
+}
+@media (max-width: 800px) {
+  .orbit {
+    display: none;
+  }
+  .auth {
+    background: radial-gradient(ellipse at 100% 0, #b6fc5914, transparent 56%);
+  }
+  .panel {
+    padding-top: 24px;
+    padding-bottom: 60px;
+  }
+}
+@media (max-width: 380px) {
+  .wallet {
+    gap: 8%;
+    padding: 13px;
+  }
+}
+
+.panel {
+  grid-template-columns: minmax(0, 1fr);
+}
+.panel form,
+.field {
+  min-width: 0;
+}
+@media (max-width: 350px) {
+  .auth h1 {
+    font-size: 31px;
+  }
+  .wallet b {
+    font-size: 17px;
+  }
+  .panel {
+    padding-inline: 14px;
+  }
+}
