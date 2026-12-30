@@ -1,0 +1,4 @@
+.upstream
+.local
+apps/kite-cli
+packages/db/prisma/generated
