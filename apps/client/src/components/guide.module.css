@@ -1,0 +1,62 @@
+.guide {
+  display: grid;
+  grid-template-columns: 1fr 1.3fr;
+  gap: 8%;
+  padding-block: clamp(75px, 8.5vw, 130px);
+}
+.guide h2 {
+  font-size: clamp(38px, 3.55vw, 60px);
+  font-weight: 520;
+  line-height: 1.07;
+  letter-spacing: -0.06em;
+  margin: 16px 0 26px;
+}
+.guide a {
+  color: var(--acid);
+}
+.guide details {
+  border-bottom: 1px solid var(--stroke);
+}
+.guide details:first-child {
+  border-top: 1px solid var(--stroke);
+}
+.guide summary {
+  font-size: clamp(17px, 1.34vw, 21px);
+  font-weight: 490;
+  letter-spacing: -0.025em;
+  list-style: none;
+  padding: 24px 0;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 20px;
+}
+.guide summary::-webkit-details-marker {
+  display: none;
+}
+.guide summary svg {
+  color: var(--muted);
+  flex: none;
+  transition: transform 0.2s;
+}
+.guide summary:hover svg {
+  color: var(--acid);
+}
+.guide details[open] svg {
+  transform: rotate(45deg);
+  color: var(--acid);
+}
+.guide p {
+  color: var(--muted);
+  font-size: 15px;
+  max-width: 62ch;
+  line-height: 1.72;
+  margin: -6px 4% 26px 0;
+}
+@media (max-width: 760px) {
+  .guide {
+    grid-template-columns: 1fr;
+    gap: 34px;
+    padding-block: 60px;
+  }
+}
