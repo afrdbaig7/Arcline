@@ -1,0 +1,10 @@
+/target
+/.cargo-home/
+/.direnv/
+/dist
+/demo/
+/.claude/worktrees
+/target-msrv
+__pycache__/
+
+/.env
