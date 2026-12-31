@@ -1,152 +1,49 @@
 import { prisma } from "@repo/db/db";
-import { redisManager } from "@repo/redis/redis";
+import { consume } from "@repo/redis/redis";
 import {
   COMMON_STREAM_CONFIGS,
   type RedisDbQueueData,
 } from "@repo/common/common";
 
-async function main() {
-  let lastId = "$";
-  try {
-    for (;;) {
-      const res = await redisManager.getFromSingleStream(
-        COMMON_STREAM_CONFIGS.stream,
-        lastId,
-      );
-
-      if (!res) continue;
-      lastId = res.messages[0]!.id;
-
-      const parsedResponse = JSON.parse(
-        res.messages[0]!.message.data ?? "{}",
-      ) as RedisDbQueueData;
-
-      console.log("data in db-worker");
-
-      if (parsedResponse.type === "cancel_order") {
-        const { userId, orderId } = parsedResponse.data;
-
-        await prisma.order.update({
-          where: { id: orderId, userId },
-          data: { status: "CANCELLED" },
-        });
-      }
-
-      if (parsedResponse.type === "create_order_fills_position") {
-        const { order, fills, positions, makerOrders = [] } = parsedResponse.data;
-
-        // TODO: find a way to optimize it (as its doing one by one)
-        try {
-          await prisma.$transaction(async (tx) => {
-            const {
-              filledQty,
-              id,
-              market,
-              price,
-              qty,
-              side,
-              status,
-              type,
-              userId,
-            } = order;
-
-            await tx.order.upsert({
-              where: { id, userId },
-              update: {
-                filledQty,
-                price,
-                status,
-              },
-              create: {
-                id,
-                userId,
-                filledQty,
-                price,
-                market,
-                qty,
-                side,
-                status,
-                type,
-              },
-            });
-
-            for (const maker of makerOrders) {
-              await tx.order.update({
-                where: { id: maker.id, userId: maker.userId },
-                data: { filledQty: maker.filledQty, status: maker.status },
-              });
-            }
-
-            for (const fls of fills) {
-              const {
-                askedQty,
-                asset,
-                filledQty,
-                id,
-                makerId,
-                makerOrderId,
-                price,
-                side,
-                takerId,
-                takerOrderId,
-                type,
-              } = fls;
-
-              await tx.fill.create({
-                data: {
-                  id,
-                  askedQty,
-                  makerId,
-                  takerId,
-                  makerOrderId,
-                  takerOrderId,
-                  price,
-                  filledQty,
-                  asset,
-                  side,
-                  type,
-                },
-              });
-            }
-
-            for (const pos of positions) {
-              const {
-                averagePrice,
-                isProfit,
-                liquidationPrice,
-                margin,
-                market,
-                orderId,
-                pnl,
-                qty,
-                type,
-                userId,
-              } = pos;
-
-              await tx.position.create({
-                data: {
-                  averagePrice,
-                  isProfit,
-                  liquidationPrice,
-                  margin,
-                  market,
-                  orderId,
-                  pnl,
-                  qty,
-                  type,
-                  userId,
-                },
-              });
-            }
-          });
-        } catch (e) {
-          console.log("error in transaction", e);
-        }
-      }
-    }
-  } catch (e) {
-    console.log("error in db worker", e);
+// Only acknowledge the stream after the whole execution has committed.
+await consume<RedisDbQueueData>(COMMON_STREAM_CONFIGS, async (event) => {
+  if (event.type === "cancel_order") {
+    await prisma.order.update({
+      where: { id: event.data.orderId, userId: event.data.userId },
+      data: { status: "CANCELLED" },
+    });
+    return;
   }
-}
-
-main();
+  if (event.type !== "create_order_fills_position") return;
+  const { order, makerOrders = [], fills, replaced, positions } = event.data;
+  await prisma.$transaction(async (tx) => {
+    if (replaced)
+      await tx.order.update({
+        where: { id: replaced.id },
+        data: { status: "CANCELLED", updatedAt: replaced.updatedAt },
+      });
+    const { averagePrice: _average, ...row } = order;
+    await tx.order.upsert({
+      where: { id: row.id },
+      create: row,
+      update: {
+        triggeredAt: row.triggeredAt,
+        status: row.status,
+        filledQty: row.filledQty,
+        updatedAt: row.updatedAt,
+      },
+    });
+    for (const maker of makerOrders)
+      await tx.order.update({
+        where: { id: maker.id },
+        data: {
+          filledQty: maker.filledQty,
+          status: maker.status,
+          updatedAt: maker.updatedAt,
+        },
+      });
+    if (fills.length)
+      await tx.fill.createMany({ data: fills, skipDuplicates: true });
+    if (positions.length) await tx.position.createMany({ data: positions });
+  });
+});
