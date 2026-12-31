@@ -18,6 +18,7 @@ export const signupSchema = z.object({
   password: z.string().min(3, "password should be atleast 4 words"),
 });
 
+export const requestKeySchema = z.string().trim().min(1).max(128).optional();
 export const addBalanceSchema = z.object({
   amount: z.number().min(20000),
 });
@@ -64,7 +65,7 @@ export const createOrderSchema = createOrderClientSchema.extend({
   userId: z.uuid(),
   orderId: z.uuid(),
   way: z.literal("MANUAL"),
-  clientOrderId: z.string().trim().min(1).max(128).optional(),
+  clientOrderId: requestKeySchema,
   replaceOrderId: z.uuid().optional(),
 });
 
@@ -122,7 +123,7 @@ export type RedisQueueData =
     }
   | {
       type: "cancel_order";
-      data: { orderId: string; userId: string };
+      data: { orderId: string; userId: string; clientOrderId?: string };
       clientId: string;
       responseStream: string;
       responseGroup: string;
@@ -171,7 +172,7 @@ export type RedisQueueData =
     }
   | {
       type: "add_user_balance";
-      data: { userId: string; amount: number };
+      data: { userId: string; amount: number; clientOrderId?: string };
       clientId: string;
       responseStream: string;
       responseGroup: string;
@@ -429,3 +430,17 @@ export const GROUPS = [
   ORDER_ENGINE_STREAM_CONFIGS,
   COMMON_STREAM_CONFIGS,
 ];
+
+// INR deltas are paise. Asset deltas are whole units. Counterparty IDs stay private.
+export type LedgerPage = {
+  entries: {
+    id: string;
+    time: string;
+    asset: string;
+    reason: string;
+    available: number;
+    reserved: number;
+    reference: string | null;
+  }[];
+  next: string | null;
+};
