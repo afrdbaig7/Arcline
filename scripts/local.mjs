@@ -21,7 +21,8 @@ import { setTimeout as wait } from "node:timers/promises";
 import { downloadArchive } from "./releases.mjs";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
-const testing = process.argv[2] === "test";
+const benchmarking = process.argv[2] === "bench";
+const testing = benchmarking || process.argv[2] === "test";
 const ports = testing
   ? { web: 13000, api: 14000, ws: 18080, pg: 25432, redis: 26379 }
   : { web: 3000, api: 4000, ws: 8080, pg: 15432, redis: 16379 };
@@ -157,13 +158,14 @@ async function main() {
   run(ctl, ["--version"]);
   const redis = await redisBin();
   run(redis, ["--version"]);
-  run("bun", [
-    "run",
-    existsSync(join(root, "apps/client/.next/prerender-manifest.json")) &&
-    existsSync(join(root, "apps/client/.next/BUILD_ID"))
-      ? "kite:install"
-      : "build",
-  ]);
+  if (!benchmarking)
+    run("bun", [
+      "run",
+      existsSync(join(root, "apps/client/.next/prerender-manifest.json")) &&
+      existsSync(join(root, "apps/client/.next/BUILD_ID"))
+        ? "kite:install"
+        : "build",
+    ]);
 
   const password = secret("postgres.pass");
   if (!existsSync(join(pgData, "PG_VERSION"))) {
@@ -237,6 +239,12 @@ async function main() {
   let engine = startApp("engine");
   for (const app of ["ws", "db-worker", "http"]) startApp(app);
   await Promise.all([ready(ports.api), ready(ports.ws)]);
+  if (benchmarking) {
+    const { benchmark } = await import("./bench/exchange.mjs");
+    await benchmark(ports, services, root);
+    stop();
+    return;
+  }
   if (!testing) {
     const { seedPractice } = await import("./practice.mjs");
     await seedPractice(work, join(pg, "psql"), password, ports);
