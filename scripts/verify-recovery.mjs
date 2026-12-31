@@ -268,13 +268,24 @@ export async function verifyRecovery({
     sql(
       `UPDATE "Order" SET "filledQty"="filledQty"+(${delta}) WHERE id='${orderId}'`,
     );
+  const monitor = controls.receiver;
+  await monitor?.ready(base);
+  if (monitor) monitor.alerts.length = 0;
   change(-1);
   try {
     const failure = controls.audit();
     assert.equal(failure.status, 1);
     assert.match(failure.stderr, /Order reconciliation failed/);
+    await monitor?.checkAudit(base, false);
   } finally {
     change(1);
+  }
+  await monitor?.checkAudit(base, true);
+  if (monitor) {
+    assert.deepEqual(monitor.alerts, ["firing", "resolved"]);
+    console.log(
+      "Monitoring: drift alert fired once, readiness degraded, recovery delivered.",
+    );
   }
   assert.deepEqual(audit(), verified);
   console.log(

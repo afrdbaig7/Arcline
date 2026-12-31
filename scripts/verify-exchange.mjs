@@ -169,6 +169,47 @@ export async function verifyExchange(ports, controls) {
       signal: AbortSignal.timeout(6500),
     });
     assert.ok(cancel.ok);
+    const path = "/order/" + orders[2].order_id + "/timeline";
+    const timeline = await api(path, undefined, buyer);
+    assert.deepEqual(
+      timeline.events.map((e) => e.status),
+      ["CANCELLED", "PARTIAL_FILLED", "OPEN"],
+    );
+    assert.equal(timeline.events[1].value, 172);
+    assert.equal(timeline.events[1].units, 1);
+    assert.equal(timeline.events[1].executions, 1);
+    assert.doesNotMatch(
+      JSON.stringify(timeline),
+      /userId|makerId|takerId|requestKey|orderId/,
+    );
+    assert.equal(
+      (
+        await api(
+          path + "?before=" + timeline.events[1].sequence,
+          undefined,
+          buyer,
+        )
+      ).events.length,
+      1,
+    );
+    for (const [suffix, token, status] of [
+      ["", null, 401],
+      ["", seller, 404],
+      ["?before=-1", buyer, 400],
+    ]) {
+      assert.equal(
+        (
+          await fetch(base + path + suffix, {
+            headers: token ? { Authorization: "Bearer " + token } : {},
+          })
+        ).status,
+        status,
+      );
+    }
+    await controls?.receiver?.verify(base, cancel.headers.get("x-trace-id"));
+    console.log(
+      "Timeline: partial settlement, pagination and account isolation passed.",
+    );
     assert.equal((await quote()).buy_quantity, 0);
     assert.equal((await kiteAccount("funds", buyer)).utilised.debits, 0);
     assert.equal((await kiteAccount("orders", buyer))[2].status, "CANCELLED");
@@ -200,6 +241,16 @@ export async function verifyExchange(ports, controls) {
     assert.equal(first.averagePrice, 181.6);
     assert.equal(first.total, 908);
     assert.equal(first.fills.length, 2);
+    const multi = await api(
+      "/order/" + first.orderId + "/timeline",
+      undefined,
+      buyer,
+    );
+    assert.equal(multi.events.length, 1);
+    assert.equal(multi.events[0].units, 5);
+    assert.equal(multi.events[0].value, 908);
+    assert.equal(multi.events[0].executions, 2);
+    await controls?.receiver?.verifyRetries(base);
     const conflicting = await fetch(base + "/order", {
       method: "POST",
       headers: {
@@ -322,6 +373,13 @@ export async function verifyExchange(ports, controls) {
     ).data;
     assert.equal(stopResult.status, "FILLED");
     assert.ok(stopResult.triggeredAt);
+    const trigger = await api(
+      "/order/" + stop.data.orderId + "/timeline",
+      undefined,
+      buyer,
+    );
+    assert.equal(trigger.events[0].triggered, true);
+    assert.equal(trigger.events[1].triggered, false);
     assert.deepEqual((await api("/balance", undefined, buyer)).data.INR, {
       total: 7189.65,
       locked: 0,

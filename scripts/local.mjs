@@ -36,6 +36,7 @@ const windows = process.platform === "win32";
 const children = new Set();
 let pgStarted = false;
 let stopping = false;
+let receiver;
 
 function run(cmd, args, options = {}) {
   const result = spawnSync(cmd, args, {
@@ -100,6 +101,7 @@ function start(cmd, args, cwd, env) {
 function stop() {
   if (stopping) return;
   stopping = true;
+  receiver?.close();
   for (const child of children) child.kill();
   if (pgStarted) run(ctl, ["-D", pgData, "-m", "fast", "-w", "stop"]);
 }
@@ -197,7 +199,15 @@ async function main() {
   startPostgres();
   process.once("SIGINT", stop);
   process.once("SIGTERM", stop);
+  if (testing && !benchmarking)
+    receiver = await (await import("./monitor-receiver.mjs")).receiver();
   const services = {
+    ...(testing
+      ? (receiver?.env ?? {
+          OTEL_SDK_DISABLED: "true",
+          ARCLINE_ALERT_WEBHOOK: "",
+        })
+      : {}),
     DATABASE_URL: `postgresql://cex:${password}@${host}:${ports.pg}/postgres`,
     REDIS_URL: "redis://" + host + ":" + ports.redis,
     CEX_BIND_HOST: host,
@@ -284,6 +294,7 @@ async function main() {
         timeout: 30000,
       });
     const controls = {
+      receiver,
       async redeliver(command) {
         await crash(engine);
         // Model the Redis pending list after a database commit but before XACK.
