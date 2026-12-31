@@ -37,3 +37,18 @@ export type Fill = Prisma.FillModel
  * 
  */
 export type Position = Prisma.PositionModel
+/**
+ * Model ExchangeHead
+ *
+ */
+export type ExchangeHead = Prisma.ExchangeHeadModel
+/**
+ * Model ExchangeEvent
+ *
+ */
+export type ExchangeEvent = Prisma.ExchangeEventModel
+/**
+ * Model LedgerTransfer
+ *
+ */
+export type LedgerTransfer = Prisma.LedgerTransferModel

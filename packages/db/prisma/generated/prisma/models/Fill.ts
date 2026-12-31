@@ -42,6 +42,7 @@ export type FillSumAggregateOutputType = {
 
 export type FillMinAggregateOutputType = {
   id: string | null
+  chartTime: Date | null
   sequence: bigint | null
   askedQty: number | null
   filledQty: number | null
@@ -59,6 +60,7 @@ export type FillMinAggregateOutputType = {
 
 export type FillMaxAggregateOutputType = {
   id: string | null
+  chartTime: Date | null
   sequence: bigint | null
   askedQty: number | null
   filledQty: number | null
@@ -76,6 +78,7 @@ export type FillMaxAggregateOutputType = {
 
 export type FillCountAggregateOutputType = {
   id: number
+  chartTime: number
   sequence: number
   askedQty: number
   filledQty: number
@@ -109,6 +112,7 @@ export type FillSumAggregateInputType = {
 
 export type FillMinAggregateInputType = {
   id?: true
+  chartTime?: true
   sequence?: true
   askedQty?: true
   filledQty?: true
@@ -126,6 +130,7 @@ export type FillMinAggregateInputType = {
 
 export type FillMaxAggregateInputType = {
   id?: true
+  chartTime?: true
   sequence?: true
   askedQty?: true
   filledQty?: true
@@ -143,6 +148,7 @@ export type FillMaxAggregateInputType = {
 
 export type FillCountAggregateInputType = {
   id?: true
+  chartTime?: true
   sequence?: true
   askedQty?: true
   filledQty?: true
@@ -247,6 +253,7 @@ export type FillGroupByArgs<ExtArgs extends runtime.Types.Extensions.InternalArg
 
 export type FillGroupByOutputType = {
   id: string
+  chartTime: Date | null
   sequence: bigint
   askedQty: number
   filledQty: number
@@ -287,6 +294,7 @@ export type FillWhereInput = {
   OR?: Prisma.FillWhereInput[]
   NOT?: Prisma.FillWhereInput | Prisma.FillWhereInput[]
   id?: Prisma.StringFilter<"Fill"> | string
+  chartTime?: Prisma.DateTimeNullableFilter<"Fill"> | Date | string | null
   sequence?: Prisma.BigIntFilter<"Fill"> | bigint | number
   askedQty?: Prisma.IntFilter<"Fill"> | number
   filledQty?: Prisma.IntFilter<"Fill"> | number
@@ -308,6 +316,7 @@ export type FillWhereInput = {
 
 export type FillOrderByWithRelationInput = {
   id?: Prisma.SortOrder
+  chartTime?: Prisma.SortOrderInput | Prisma.SortOrder
   sequence?: Prisma.SortOrder
   askedQty?: Prisma.SortOrder
   filledQty?: Prisma.SortOrder
@@ -333,6 +342,7 @@ export type FillWhereUniqueInput = Prisma.AtLeast<{
   AND?: Prisma.FillWhereInput | Prisma.FillWhereInput[]
   OR?: Prisma.FillWhereInput[]
   NOT?: Prisma.FillWhereInput | Prisma.FillWhereInput[]
+  chartTime?: Prisma.DateTimeNullableFilter<"Fill"> | Date | string | null
   askedQty?: Prisma.IntFilter<"Fill"> | number
   filledQty?: Prisma.IntFilter<"Fill"> | number
   side?: Prisma.EnumorderSideFilter<"Fill"> | $Enums.orderSide
@@ -353,6 +363,7 @@ export type FillWhereUniqueInput = Prisma.AtLeast<{
 
 export type FillOrderByWithAggregationInput = {
   id?: Prisma.SortOrder
+  chartTime?: Prisma.SortOrderInput | Prisma.SortOrder
   sequence?: Prisma.SortOrder
   askedQty?: Prisma.SortOrder
   filledQty?: Prisma.SortOrder
@@ -378,6 +389,7 @@ export type FillScalarWhereWithAggregatesInput = {
   OR?: Prisma.FillScalarWhereWithAggregatesInput[]
   NOT?: Prisma.FillScalarWhereWithAggregatesInput | Prisma.FillScalarWhereWithAggregatesInput[]
   id?: Prisma.StringWithAggregatesFilter<"Fill"> | string
+  chartTime?: Prisma.DateTimeNullableWithAggregatesFilter<"Fill"> | Date | string | null
   sequence?: Prisma.BigIntWithAggregatesFilter<"Fill"> | bigint | number
   askedQty?: Prisma.IntWithAggregatesFilter<"Fill"> | number
   filledQty?: Prisma.IntWithAggregatesFilter<"Fill"> | number
@@ -395,6 +407,7 @@ export type FillScalarWhereWithAggregatesInput = {
 
 export type FillCreateInput = {
   id?: string
+  chartTime?: Date | string | null
   sequence?: bigint | number
   askedQty: number
   filledQty: number
@@ -412,6 +425,7 @@ export type FillCreateInput = {
 
 export type FillUncheckedCreateInput = {
   id?: string
+  chartTime?: Date | string | null
   sequence?: bigint | number
   askedQty: number
   filledQty: number
@@ -429,6 +443,7 @@ export type FillUncheckedCreateInput = {
 
 export type FillUpdateInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
+  chartTime?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   sequence?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   askedQty?: Prisma.IntFieldUpdateOperationsInput | number
   filledQty?: Prisma.IntFieldUpdateOperationsInput | number
@@ -446,6 +461,7 @@ export type FillUpdateInput = {
 
 export type FillUncheckedUpdateInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
+  chartTime?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   sequence?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   askedQty?: Prisma.IntFieldUpdateOperationsInput | number
   filledQty?: Prisma.IntFieldUpdateOperationsInput | number
@@ -463,6 +479,7 @@ export type FillUncheckedUpdateInput = {
 
 export type FillCreateManyInput = {
   id?: string
+  chartTime?: Date | string | null
   sequence?: bigint | number
   askedQty: number
   filledQty: number
@@ -480,6 +497,7 @@ export type FillCreateManyInput = {
 
 export type FillUpdateManyMutationInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
+  chartTime?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   sequence?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   askedQty?: Prisma.IntFieldUpdateOperationsInput | number
   filledQty?: Prisma.IntFieldUpdateOperationsInput | number
@@ -493,6 +511,7 @@ export type FillUpdateManyMutationInput = {
 
 export type FillUncheckedUpdateManyInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
+  chartTime?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   sequence?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   askedQty?: Prisma.IntFieldUpdateOperationsInput | number
   filledQty?: Prisma.IntFieldUpdateOperationsInput | number
@@ -520,6 +539,7 @@ export type FillOrderByRelationAggregateInput = {
 
 export type FillCountOrderByAggregateInput = {
   id?: Prisma.SortOrder
+  chartTime?: Prisma.SortOrder
   sequence?: Prisma.SortOrder
   askedQty?: Prisma.SortOrder
   filledQty?: Prisma.SortOrder
@@ -544,6 +564,7 @@ export type FillAvgOrderByAggregateInput = {
 
 export type FillMaxOrderByAggregateInput = {
   id?: Prisma.SortOrder
+  chartTime?: Prisma.SortOrder
   sequence?: Prisma.SortOrder
   askedQty?: Prisma.SortOrder
   filledQty?: Prisma.SortOrder
@@ -561,6 +582,7 @@ export type FillMaxOrderByAggregateInput = {
 
 export type FillMinOrderByAggregateInput = {
   id?: Prisma.SortOrder
+  chartTime?: Prisma.SortOrder
   sequence?: Prisma.SortOrder
   askedQty?: Prisma.SortOrder
   filledQty?: Prisma.SortOrder
@@ -765,6 +787,7 @@ export type EnumfillTypeFieldUpdateOperationsInput = {
 
 export type FillCreateWithoutMakerInput = {
   id?: string
+  chartTime?: Date | string | null
   sequence?: bigint | number
   askedQty: number
   filledQty: number
@@ -781,6 +804,7 @@ export type FillCreateWithoutMakerInput = {
 
 export type FillUncheckedCreateWithoutMakerInput = {
   id?: string
+  chartTime?: Date | string | null
   sequence?: bigint | number
   askedQty: number
   filledQty: number
@@ -807,6 +831,7 @@ export type FillCreateManyMakerInputEnvelope = {
 
 export type FillCreateWithoutTakerInput = {
   id?: string
+  chartTime?: Date | string | null
   sequence?: bigint | number
   askedQty: number
   filledQty: number
@@ -823,6 +848,7 @@ export type FillCreateWithoutTakerInput = {
 
 export type FillUncheckedCreateWithoutTakerInput = {
   id?: string
+  chartTime?: Date | string | null
   sequence?: bigint | number
   askedQty: number
   filledQty: number
@@ -868,6 +894,7 @@ export type FillScalarWhereInput = {
   OR?: Prisma.FillScalarWhereInput[]
   NOT?: Prisma.FillScalarWhereInput | Prisma.FillScalarWhereInput[]
   id?: Prisma.StringFilter<"Fill"> | string
+  chartTime?: Prisma.DateTimeNullableFilter<"Fill"> | Date | string | null
   sequence?: Prisma.BigIntFilter<"Fill"> | bigint | number
   askedQty?: Prisma.IntFilter<"Fill"> | number
   filledQty?: Prisma.IntFilter<"Fill"> | number
@@ -901,6 +928,7 @@ export type FillUpdateManyWithWhereWithoutTakerInput = {
 
 export type FillCreateWithoutMakerOrderInput = {
   id?: string
+  chartTime?: Date | string | null
   sequence?: bigint | number
   askedQty: number
   filledQty: number
@@ -917,6 +945,7 @@ export type FillCreateWithoutMakerOrderInput = {
 
 export type FillUncheckedCreateWithoutMakerOrderInput = {
   id?: string
+  chartTime?: Date | string | null
   sequence?: bigint | number
   askedQty: number
   filledQty: number
@@ -943,6 +972,7 @@ export type FillCreateManyMakerOrderInputEnvelope = {
 
 export type FillCreateWithoutTakerOrderInput = {
   id?: string
+  chartTime?: Date | string | null
   sequence?: bigint | number
   askedQty: number
   filledQty: number
@@ -959,6 +989,7 @@ export type FillCreateWithoutTakerOrderInput = {
 
 export type FillUncheckedCreateWithoutTakerOrderInput = {
   id?: string
+  chartTime?: Date | string | null
   sequence?: bigint | number
   askedQty: number
   filledQty: number
@@ -1017,6 +1048,7 @@ export type FillUpdateManyWithWhereWithoutTakerOrderInput = {
 
 export type FillCreateManyMakerInput = {
   id?: string
+  chartTime?: Date | string | null
   sequence?: bigint | number
   askedQty: number
   filledQty: number
@@ -1033,6 +1065,7 @@ export type FillCreateManyMakerInput = {
 
 export type FillCreateManyTakerInput = {
   id?: string
+  chartTime?: Date | string | null
   sequence?: bigint | number
   askedQty: number
   filledQty: number
@@ -1049,6 +1082,7 @@ export type FillCreateManyTakerInput = {
 
 export type FillUpdateWithoutMakerInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
+  chartTime?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   sequence?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   askedQty?: Prisma.IntFieldUpdateOperationsInput | number
   filledQty?: Prisma.IntFieldUpdateOperationsInput | number
@@ -1065,6 +1099,7 @@ export type FillUpdateWithoutMakerInput = {
 
 export type FillUncheckedUpdateWithoutMakerInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
+  chartTime?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   sequence?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   askedQty?: Prisma.IntFieldUpdateOperationsInput | number
   filledQty?: Prisma.IntFieldUpdateOperationsInput | number
@@ -1081,6 +1116,7 @@ export type FillUncheckedUpdateWithoutMakerInput = {
 
 export type FillUncheckedUpdateManyWithoutMakerInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
+  chartTime?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   sequence?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   askedQty?: Prisma.IntFieldUpdateOperationsInput | number
   filledQty?: Prisma.IntFieldUpdateOperationsInput | number
@@ -1097,6 +1133,7 @@ export type FillUncheckedUpdateManyWithoutMakerInput = {
 
 export type FillUpdateWithoutTakerInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
+  chartTime?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   sequence?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   askedQty?: Prisma.IntFieldUpdateOperationsInput | number
   filledQty?: Prisma.IntFieldUpdateOperationsInput | number
@@ -1113,6 +1150,7 @@ export type FillUpdateWithoutTakerInput = {
 
 export type FillUncheckedUpdateWithoutTakerInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
+  chartTime?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   sequence?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   askedQty?: Prisma.IntFieldUpdateOperationsInput | number
   filledQty?: Prisma.IntFieldUpdateOperationsInput | number
@@ -1129,6 +1167,7 @@ export type FillUncheckedUpdateWithoutTakerInput = {
 
 export type FillUncheckedUpdateManyWithoutTakerInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
+  chartTime?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   sequence?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   askedQty?: Prisma.IntFieldUpdateOperationsInput | number
   filledQty?: Prisma.IntFieldUpdateOperationsInput | number
@@ -1145,6 +1184,7 @@ export type FillUncheckedUpdateManyWithoutTakerInput = {
 
 export type FillCreateManyMakerOrderInput = {
   id?: string
+  chartTime?: Date | string | null
   sequence?: bigint | number
   askedQty: number
   filledQty: number
@@ -1161,6 +1201,7 @@ export type FillCreateManyMakerOrderInput = {
 
 export type FillCreateManyTakerOrderInput = {
   id?: string
+  chartTime?: Date | string | null
   sequence?: bigint | number
   askedQty: number
   filledQty: number
@@ -1177,6 +1218,7 @@ export type FillCreateManyTakerOrderInput = {
 
 export type FillUpdateWithoutMakerOrderInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
+  chartTime?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   sequence?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   askedQty?: Prisma.IntFieldUpdateOperationsInput | number
   filledQty?: Prisma.IntFieldUpdateOperationsInput | number
@@ -1193,6 +1235,7 @@ export type FillUpdateWithoutMakerOrderInput = {
 
 export type FillUncheckedUpdateWithoutMakerOrderInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
+  chartTime?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   sequence?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   askedQty?: Prisma.IntFieldUpdateOperationsInput | number
   filledQty?: Prisma.IntFieldUpdateOperationsInput | number
@@ -1209,6 +1252,7 @@ export type FillUncheckedUpdateWithoutMakerOrderInput = {
 
 export type FillUncheckedUpdateManyWithoutMakerOrderInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
+  chartTime?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   sequence?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   askedQty?: Prisma.IntFieldUpdateOperationsInput | number
   filledQty?: Prisma.IntFieldUpdateOperationsInput | number
@@ -1225,6 +1269,7 @@ export type FillUncheckedUpdateManyWithoutMakerOrderInput = {
 
 export type FillUpdateWithoutTakerOrderInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
+  chartTime?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   sequence?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   askedQty?: Prisma.IntFieldUpdateOperationsInput | number
   filledQty?: Prisma.IntFieldUpdateOperationsInput | number
@@ -1241,6 +1286,7 @@ export type FillUpdateWithoutTakerOrderInput = {
 
 export type FillUncheckedUpdateWithoutTakerOrderInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
+  chartTime?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   sequence?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   askedQty?: Prisma.IntFieldUpdateOperationsInput | number
   filledQty?: Prisma.IntFieldUpdateOperationsInput | number
@@ -1257,6 +1303,7 @@ export type FillUncheckedUpdateWithoutTakerOrderInput = {
 
 export type FillUncheckedUpdateManyWithoutTakerOrderInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
+  chartTime?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   sequence?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   askedQty?: Prisma.IntFieldUpdateOperationsInput | number
   filledQty?: Prisma.IntFieldUpdateOperationsInput | number
@@ -1275,6 +1322,7 @@ export type FillUncheckedUpdateManyWithoutTakerOrderInput = {
 
 export type FillSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
   id?: boolean
+  chartTime?: boolean
   sequence?: boolean
   askedQty?: boolean
   filledQty?: boolean
@@ -1296,6 +1344,7 @@ export type FillSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = r
 
 export type FillSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
   id?: boolean
+  chartTime?: boolean
   sequence?: boolean
   askedQty?: boolean
   filledQty?: boolean
@@ -1317,6 +1366,7 @@ export type FillSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Extensio
 
 export type FillSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
   id?: boolean
+  chartTime?: boolean
   sequence?: boolean
   askedQty?: boolean
   filledQty?: boolean
@@ -1338,6 +1388,7 @@ export type FillSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Extensio
 
 export type FillSelectScalar = {
   id?: boolean
+  chartTime?: boolean
   sequence?: boolean
   askedQty?: boolean
   filledQty?: boolean
@@ -1353,7 +1404,7 @@ export type FillSelectScalar = {
   updatedAt?: boolean
 }
 
-export type FillOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "sequence" | "askedQty" | "filledQty" | "side" | "type" | "price" | "asset" | "makerId" | "takerId" | "makerOrderId" | "takerOrderId" | "createdAt" | "updatedAt", ExtArgs["result"]["fill"]>
+export type FillOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "chartTime" | "sequence" | "askedQty" | "filledQty" | "side" | "type" | "price" | "asset" | "makerId" | "takerId" | "makerOrderId" | "takerOrderId" | "createdAt" | "updatedAt", ExtArgs["result"]["fill"]>
 export type FillInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   maker?: boolean | Prisma.UserDefaultArgs<ExtArgs>
   taker?: boolean | Prisma.UserDefaultArgs<ExtArgs>
@@ -1383,6 +1434,7 @@ export type $FillPayload<ExtArgs extends runtime.Types.Extensions.InternalArgs =
   }
   scalars: runtime.Types.Extensions.GetPayloadResult<{
     id: string
+    chartTime: Date | null
     sequence: bigint
     askedQty: number
     filledQty: number
@@ -1824,6 +1876,7 @@ export interface Prisma__FillClient<T, Null = never, ExtArgs extends runtime.Typ
  */
 export interface FillFieldRefs {
   readonly id: Prisma.FieldRef<"Fill", 'String'>
+  readonly chartTime: Prisma.FieldRef<"Fill", 'DateTime'>
   readonly sequence: Prisma.FieldRef<"Fill", 'BigInt'>
   readonly askedQty: Prisma.FieldRef<"Fill", 'Int'>
   readonly filledQty: Prisma.FieldRef<"Fill", 'Int'>

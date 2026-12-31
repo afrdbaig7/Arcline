@@ -54,7 +54,10 @@ export const ModelName = {
   User: 'User',
   Order: 'Order',
   Fill: 'Fill',
-  Position: 'Position'
+  Position: 'Position',
+  ExchangeHead: 'ExchangeHead',
+  ExchangeEvent: 'ExchangeEvent',
+  LedgerTransfer: 'LedgerTransfer'
 } as const
 
 export type ModelName = (typeof ModelName)[keyof typeof ModelName]
@@ -107,6 +110,7 @@ export type OrderScalarFieldEnum = (typeof OrderScalarFieldEnum)[keyof typeof Or
 
 export const FillScalarFieldEnum = {
   id: 'id',
+  chartTime: 'chartTime',
   sequence: 'sequence',
   askedQty: 'askedQty',
   filledQty: 'filledQty',
@@ -144,12 +148,55 @@ export const PositionScalarFieldEnum = {
 export type PositionScalarFieldEnum = (typeof PositionScalarFieldEnum)[keyof typeof PositionScalarFieldEnum]
 
 
+export const ExchangeHeadScalarFieldEnum = {
+  id: 'id',
+  sequence: 'sequence'
+} as const
+
+export type ExchangeHeadScalarFieldEnum = (typeof ExchangeHeadScalarFieldEnum)[keyof typeof ExchangeHeadScalarFieldEnum]
+
+
+export const ExchangeEventScalarFieldEnum = {
+  sequence: 'sequence',
+  version: 'version',
+  recordedAt: 'recordedAt',
+  userId: 'userId',
+  requestKey: 'requestKey',
+  command: 'command',
+  receipt: 'receipt',
+  effects: 'effects'
+} as const
+
+export type ExchangeEventScalarFieldEnum = (typeof ExchangeEventScalarFieldEnum)[keyof typeof ExchangeEventScalarFieldEnum]
+
+
+export const LedgerTransferScalarFieldEnum = {
+  sequence: 'sequence',
+  line: 'line',
+  asset: 'asset',
+  source: 'source',
+  destination: 'destination',
+  amount: 'amount',
+  reason: 'reason',
+  reference: 'reference'
+} as const
+
+export type LedgerTransferScalarFieldEnum = (typeof LedgerTransferScalarFieldEnum)[keyof typeof LedgerTransferScalarFieldEnum]
+
+
 export const SortOrder = {
   asc: 'asc',
   desc: 'desc'
 } as const
 
 export type SortOrder = (typeof SortOrder)[keyof typeof SortOrder]
+
+
+export const JsonNullValueInput = {
+  JsonNull: JsonNull
+} as const
+
+export type JsonNullValueInput = (typeof JsonNullValueInput)[keyof typeof JsonNullValueInput]
 
 
 export const QueryMode = {
@@ -166,4 +213,13 @@ export const NullsOrder = {
 } as const
 
 export type NullsOrder = (typeof NullsOrder)[keyof typeof NullsOrder]
+
+
+export const JsonNullValueFilter = {
+  DbNull: DbNull,
+  JsonNull: JsonNull,
+  AnyNull: AnyNull
+} as const
+
+export type JsonNullValueFilter = (typeof JsonNullValueFilter)[keyof typeof JsonNullValueFilter]
 

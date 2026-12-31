@@ -49,6 +49,7 @@ model Order {
 model Fill {
   id            String         @id       @default(uuid())
 
+  chartTime     DateTime?
   sequence      BigInt @unique @default(autoincrement())
   askedQty      Int
   filledQty     Int
@@ -125,4 +126,42 @@ enum orderMarket {
 enum orderSide {
   SELL
   BUY
+}
+
+// A single cursor serializes commits and detects stale in-memory books.
+model ExchangeHead {
+  id       Int    @id
+  sequence BigInt
+}
+
+// Sequence zero is the opening snapshot. Journal rows and transfers are append-only.
+model ExchangeEvent {
+  sequence    BigInt @id
+  version     Int
+  recordedAt  DateTime
+  userId      String
+  requestKey  String
+  command     Json
+  receipt     Json
+  effects     Json
+  transfers   LedgerTransfer[]
+
+  @@unique([userId, requestKey])
+}
+
+// One row contains both legs in the same asset, always in integer minor units.
+model LedgerTransfer {
+  sequence BigInt
+  line     Int
+  event    ExchangeEvent @relation(fields:[sequence], references:[sequence], onDelete:Restrict)
+  asset    String
+  source   String
+  destination String
+  amount   BigInt
+  reason   String
+  reference String
+
+  @@id([sequence, line])
+  @@index([source, sequence])
+  @@index([destination, sequence])
 }
