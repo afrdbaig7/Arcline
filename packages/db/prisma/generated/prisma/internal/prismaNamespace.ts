@@ -759,6 +759,9 @@ export const OrderScalarFieldEnum = {
   userId: 'userId',
   market: 'market',
   price: 'price',
+  triggerPrice: 'triggerPrice',
+  triggeredAt: 'triggeredAt',
+  displayQty: 'displayQty',
   qty: 'qty',
   filledQty: 'filledQty',
   side: 'side',
@@ -773,6 +776,7 @@ export type OrderScalarFieldEnum = (typeof OrderScalarFieldEnum)[keyof typeof Or
 
 export const FillScalarFieldEnum = {
   id: 'id',
+  sequence: 'sequence',
   askedQty: 'askedQty',
   filledQty: 'filledQty',
   side: 'side',
@@ -825,6 +829,14 @@ export const QueryMode = {
 export type QueryMode = (typeof QueryMode)[keyof typeof QueryMode]
 
 
+export const NullsOrder = {
+  first: 'first',
+  last: 'last'
+} as const
+
+export type NullsOrder = (typeof NullsOrder)[keyof typeof NullsOrder]
+
+
 
 /**
  * Field references
@@ -835,147 +847,175 @@ export type QueryMode = (typeof QueryMode)[keyof typeof QueryMode]
  * Reference to a field of type 'String'
  */
 export type StringFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'String'>
-    
+
 
 
 /**
  * Reference to a field of type 'String[]'
  */
 export type ListStringFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'String[]'>
-    
+
 
 
 /**
  * Reference to a field of type 'DateTime'
  */
 export type DateTimeFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'DateTime'>
-    
+
 
 
 /**
  * Reference to a field of type 'DateTime[]'
  */
 export type ListDateTimeFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'DateTime[]'>
-    
+
 
 
 /**
  * Reference to a field of type 'orderMarket'
  */
 export type EnumorderMarketFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'orderMarket'>
-    
+
 
 
 /**
  * Reference to a field of type 'orderMarket[]'
  */
 export type ListEnumorderMarketFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'orderMarket[]'>
-    
+
+
+
+/**
+ * Reference to a field of type 'Decimal'
+ */
+export type DecimalFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'Decimal'>
+
+
+
+/**
+ * Reference to a field of type 'Decimal[]'
+ */
+export type ListDecimalFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'Decimal[]'>
+
 
 
 /**
  * Reference to a field of type 'Int'
  */
 export type IntFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'Int'>
-    
+
 
 
 /**
  * Reference to a field of type 'Int[]'
  */
 export type ListIntFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'Int[]'>
-    
+
 
 
 /**
  * Reference to a field of type 'orderSide'
  */
 export type EnumorderSideFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'orderSide'>
-    
+
 
 
 /**
  * Reference to a field of type 'orderSide[]'
  */
 export type ListEnumorderSideFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'orderSide[]'>
-    
+
 
 
 /**
  * Reference to a field of type 'orderType'
  */
 export type EnumorderTypeFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'orderType'>
-    
+
 
 
 /**
  * Reference to a field of type 'orderType[]'
  */
 export type ListEnumorderTypeFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'orderType[]'>
-    
+
 
 
 /**
  * Reference to a field of type 'orderStatus'
  */
 export type EnumorderStatusFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'orderStatus'>
-    
+
 
 
 /**
  * Reference to a field of type 'orderStatus[]'
  */
 export type ListEnumorderStatusFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'orderStatus[]'>
-    
+
+
+
+/**
+ * Reference to a field of type 'BigInt'
+ */
+export type BigIntFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'BigInt'>
+
+
+
+/**
+ * Reference to a field of type 'BigInt[]'
+ */
+export type ListBigIntFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'BigInt[]'>
+
 
 
 /**
  * Reference to a field of type 'fillType'
  */
 export type EnumfillTypeFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'fillType'>
-    
+
 
 
 /**
  * Reference to a field of type 'fillType[]'
  */
 export type ListEnumfillTypeFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'fillType[]'>
-    
+
 
 
 /**
  * Reference to a field of type 'Boolean'
  */
 export type BooleanFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'Boolean'>
-    
+
 
 
 /**
  * Reference to a field of type 'positionType'
  */
 export type EnumpositionTypeFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'positionType'>
-    
+
 
 
 /**
  * Reference to a field of type 'positionType[]'
  */
 export type ListEnumpositionTypeFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'positionType[]'>
-    
+
 
 
 /**
  * Reference to a field of type 'Float'
  */
 export type FloatFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'Float'>
-    
+
 
 
 /**
  * Reference to a field of type 'Float[]'
  */
 export type ListFloatFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'Float[]'>
-    
+
 
 /**
  * Batch Payload for updateMany & deleteMany & createMany

@@ -27,24 +27,27 @@ export type AggregateFill = {
 }
 
 export type FillAvgAggregateOutputType = {
+  sequence: number | null
   askedQty: number | null
   filledQty: number | null
-  price: number | null
+  price: runtime.Decimal | null
 }
 
 export type FillSumAggregateOutputType = {
+  sequence: bigint | null
   askedQty: number | null
   filledQty: number | null
-  price: number | null
+  price: runtime.Decimal | null
 }
 
 export type FillMinAggregateOutputType = {
   id: string | null
+  sequence: bigint | null
   askedQty: number | null
   filledQty: number | null
   side: $Enums.orderSide | null
   type: $Enums.fillType | null
-  price: number | null
+  price: runtime.Decimal | null
   asset: $Enums.orderMarket | null
   makerId: string | null
   takerId: string | null
@@ -56,11 +59,12 @@ export type FillMinAggregateOutputType = {
 
 export type FillMaxAggregateOutputType = {
   id: string | null
+  sequence: bigint | null
   askedQty: number | null
   filledQty: number | null
   side: $Enums.orderSide | null
   type: $Enums.fillType | null
-  price: number | null
+  price: runtime.Decimal | null
   asset: $Enums.orderMarket | null
   makerId: string | null
   takerId: string | null
@@ -72,6 +76,7 @@ export type FillMaxAggregateOutputType = {
 
 export type FillCountAggregateOutputType = {
   id: number
+  sequence: number
   askedQty: number
   filledQty: number
   side: number
@@ -89,12 +94,14 @@ export type FillCountAggregateOutputType = {
 
 
 export type FillAvgAggregateInputType = {
+  sequence?: true
   askedQty?: true
   filledQty?: true
   price?: true
 }
 
 export type FillSumAggregateInputType = {
+  sequence?: true
   askedQty?: true
   filledQty?: true
   price?: true
@@ -102,6 +109,7 @@ export type FillSumAggregateInputType = {
 
 export type FillMinAggregateInputType = {
   id?: true
+  sequence?: true
   askedQty?: true
   filledQty?: true
   side?: true
@@ -118,6 +126,7 @@ export type FillMinAggregateInputType = {
 
 export type FillMaxAggregateInputType = {
   id?: true
+  sequence?: true
   askedQty?: true
   filledQty?: true
   side?: true
@@ -134,6 +143,7 @@ export type FillMaxAggregateInputType = {
 
 export type FillCountAggregateInputType = {
   id?: true
+  sequence?: true
   askedQty?: true
   filledQty?: true
   side?: true
@@ -237,11 +247,12 @@ export type FillGroupByArgs<ExtArgs extends runtime.Types.Extensions.InternalArg
 
 export type FillGroupByOutputType = {
   id: string
+  sequence: bigint
   askedQty: number
   filledQty: number
   side: $Enums.orderSide
   type: $Enums.fillType
-  price: number
+  price: runtime.Decimal
   asset: $Enums.orderMarket
   makerId: string
   takerId: string
@@ -276,11 +287,12 @@ export type FillWhereInput = {
   OR?: Prisma.FillWhereInput[]
   NOT?: Prisma.FillWhereInput | Prisma.FillWhereInput[]
   id?: Prisma.StringFilter<"Fill"> | string
+  sequence?: Prisma.BigIntFilter<"Fill"> | bigint | number
   askedQty?: Prisma.IntFilter<"Fill"> | number
   filledQty?: Prisma.IntFilter<"Fill"> | number
   side?: Prisma.EnumorderSideFilter<"Fill"> | $Enums.orderSide
   type?: Prisma.EnumfillTypeFilter<"Fill"> | $Enums.fillType
-  price?: Prisma.IntFilter<"Fill"> | number
+  price?: Prisma.DecimalFilter<"Fill"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   asset?: Prisma.EnumorderMarketFilter<"Fill"> | $Enums.orderMarket
   makerId?: Prisma.StringFilter<"Fill"> | string
   takerId?: Prisma.StringFilter<"Fill"> | string
@@ -296,6 +308,7 @@ export type FillWhereInput = {
 
 export type FillOrderByWithRelationInput = {
   id?: Prisma.SortOrder
+  sequence?: Prisma.SortOrder
   askedQty?: Prisma.SortOrder
   filledQty?: Prisma.SortOrder
   side?: Prisma.SortOrder
@@ -316,6 +329,7 @@ export type FillOrderByWithRelationInput = {
 
 export type FillWhereUniqueInput = Prisma.AtLeast<{
   id?: string
+  sequence?: bigint | number
   AND?: Prisma.FillWhereInput | Prisma.FillWhereInput[]
   OR?: Prisma.FillWhereInput[]
   NOT?: Prisma.FillWhereInput | Prisma.FillWhereInput[]
@@ -323,7 +337,7 @@ export type FillWhereUniqueInput = Prisma.AtLeast<{
   filledQty?: Prisma.IntFilter<"Fill"> | number
   side?: Prisma.EnumorderSideFilter<"Fill"> | $Enums.orderSide
   type?: Prisma.EnumfillTypeFilter<"Fill"> | $Enums.fillType
-  price?: Prisma.IntFilter<"Fill"> | number
+  price?: Prisma.DecimalFilter<"Fill"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   asset?: Prisma.EnumorderMarketFilter<"Fill"> | $Enums.orderMarket
   makerId?: Prisma.StringFilter<"Fill"> | string
   takerId?: Prisma.StringFilter<"Fill"> | string
@@ -335,10 +349,11 @@ export type FillWhereUniqueInput = Prisma.AtLeast<{
   taker?: Prisma.XOR<Prisma.UserScalarRelationFilter, Prisma.UserWhereInput>
   makerOrder?: Prisma.XOR<Prisma.OrderScalarRelationFilter, Prisma.OrderWhereInput>
   takerOrder?: Prisma.XOR<Prisma.OrderScalarRelationFilter, Prisma.OrderWhereInput>
-}, "id">
+}, "id" | "sequence">
 
 export type FillOrderByWithAggregationInput = {
   id?: Prisma.SortOrder
+  sequence?: Prisma.SortOrder
   askedQty?: Prisma.SortOrder
   filledQty?: Prisma.SortOrder
   side?: Prisma.SortOrder
@@ -363,11 +378,12 @@ export type FillScalarWhereWithAggregatesInput = {
   OR?: Prisma.FillScalarWhereWithAggregatesInput[]
   NOT?: Prisma.FillScalarWhereWithAggregatesInput | Prisma.FillScalarWhereWithAggregatesInput[]
   id?: Prisma.StringWithAggregatesFilter<"Fill"> | string
+  sequence?: Prisma.BigIntWithAggregatesFilter<"Fill"> | bigint | number
   askedQty?: Prisma.IntWithAggregatesFilter<"Fill"> | number
   filledQty?: Prisma.IntWithAggregatesFilter<"Fill"> | number
   side?: Prisma.EnumorderSideWithAggregatesFilter<"Fill"> | $Enums.orderSide
   type?: Prisma.EnumfillTypeWithAggregatesFilter<"Fill"> | $Enums.fillType
-  price?: Prisma.IntWithAggregatesFilter<"Fill"> | number
+  price?: Prisma.DecimalWithAggregatesFilter<"Fill"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   asset?: Prisma.EnumorderMarketWithAggregatesFilter<"Fill"> | $Enums.orderMarket
   makerId?: Prisma.StringWithAggregatesFilter<"Fill"> | string
   takerId?: Prisma.StringWithAggregatesFilter<"Fill"> | string
@@ -379,11 +395,12 @@ export type FillScalarWhereWithAggregatesInput = {
 
 export type FillCreateInput = {
   id?: string
+  sequence?: bigint | number
   askedQty: number
   filledQty: number
   side: $Enums.orderSide
   type: $Enums.fillType
-  price: number
+  price: runtime.Decimal | runtime.DecimalJsLike | number | string
   asset: $Enums.orderMarket
   createdAt?: Date | string
   updatedAt?: Date | string
@@ -395,11 +412,12 @@ export type FillCreateInput = {
 
 export type FillUncheckedCreateInput = {
   id?: string
+  sequence?: bigint | number
   askedQty: number
   filledQty: number
   side: $Enums.orderSide
   type: $Enums.fillType
-  price: number
+  price: runtime.Decimal | runtime.DecimalJsLike | number | string
   asset: $Enums.orderMarket
   makerId: string
   takerId: string
@@ -411,11 +429,12 @@ export type FillUncheckedCreateInput = {
 
 export type FillUpdateInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
+  sequence?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   askedQty?: Prisma.IntFieldUpdateOperationsInput | number
   filledQty?: Prisma.IntFieldUpdateOperationsInput | number
   side?: Prisma.EnumorderSideFieldUpdateOperationsInput | $Enums.orderSide
   type?: Prisma.EnumfillTypeFieldUpdateOperationsInput | $Enums.fillType
-  price?: Prisma.IntFieldUpdateOperationsInput | number
+  price?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   asset?: Prisma.EnumorderMarketFieldUpdateOperationsInput | $Enums.orderMarket
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -427,11 +446,12 @@ export type FillUpdateInput = {
 
 export type FillUncheckedUpdateInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
+  sequence?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   askedQty?: Prisma.IntFieldUpdateOperationsInput | number
   filledQty?: Prisma.IntFieldUpdateOperationsInput | number
   side?: Prisma.EnumorderSideFieldUpdateOperationsInput | $Enums.orderSide
   type?: Prisma.EnumfillTypeFieldUpdateOperationsInput | $Enums.fillType
-  price?: Prisma.IntFieldUpdateOperationsInput | number
+  price?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   asset?: Prisma.EnumorderMarketFieldUpdateOperationsInput | $Enums.orderMarket
   makerId?: Prisma.StringFieldUpdateOperationsInput | string
   takerId?: Prisma.StringFieldUpdateOperationsInput | string
@@ -443,11 +463,12 @@ export type FillUncheckedUpdateInput = {
 
 export type FillCreateManyInput = {
   id?: string
+  sequence?: bigint | number
   askedQty: number
   filledQty: number
   side: $Enums.orderSide
   type: $Enums.fillType
-  price: number
+  price: runtime.Decimal | runtime.DecimalJsLike | number | string
   asset: $Enums.orderMarket
   makerId: string
   takerId: string
@@ -459,11 +480,12 @@ export type FillCreateManyInput = {
 
 export type FillUpdateManyMutationInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
+  sequence?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   askedQty?: Prisma.IntFieldUpdateOperationsInput | number
   filledQty?: Prisma.IntFieldUpdateOperationsInput | number
   side?: Prisma.EnumorderSideFieldUpdateOperationsInput | $Enums.orderSide
   type?: Prisma.EnumfillTypeFieldUpdateOperationsInput | $Enums.fillType
-  price?: Prisma.IntFieldUpdateOperationsInput | number
+  price?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   asset?: Prisma.EnumorderMarketFieldUpdateOperationsInput | $Enums.orderMarket
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -471,11 +493,12 @@ export type FillUpdateManyMutationInput = {
 
 export type FillUncheckedUpdateManyInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
+  sequence?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   askedQty?: Prisma.IntFieldUpdateOperationsInput | number
   filledQty?: Prisma.IntFieldUpdateOperationsInput | number
   side?: Prisma.EnumorderSideFieldUpdateOperationsInput | $Enums.orderSide
   type?: Prisma.EnumfillTypeFieldUpdateOperationsInput | $Enums.fillType
-  price?: Prisma.IntFieldUpdateOperationsInput | number
+  price?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   asset?: Prisma.EnumorderMarketFieldUpdateOperationsInput | $Enums.orderMarket
   makerId?: Prisma.StringFieldUpdateOperationsInput | string
   takerId?: Prisma.StringFieldUpdateOperationsInput | string
@@ -497,6 +520,7 @@ export type FillOrderByRelationAggregateInput = {
 
 export type FillCountOrderByAggregateInput = {
   id?: Prisma.SortOrder
+  sequence?: Prisma.SortOrder
   askedQty?: Prisma.SortOrder
   filledQty?: Prisma.SortOrder
   side?: Prisma.SortOrder
@@ -512,6 +536,7 @@ export type FillCountOrderByAggregateInput = {
 }
 
 export type FillAvgOrderByAggregateInput = {
+  sequence?: Prisma.SortOrder
   askedQty?: Prisma.SortOrder
   filledQty?: Prisma.SortOrder
   price?: Prisma.SortOrder
@@ -519,6 +544,7 @@ export type FillAvgOrderByAggregateInput = {
 
 export type FillMaxOrderByAggregateInput = {
   id?: Prisma.SortOrder
+  sequence?: Prisma.SortOrder
   askedQty?: Prisma.SortOrder
   filledQty?: Prisma.SortOrder
   side?: Prisma.SortOrder
@@ -535,6 +561,7 @@ export type FillMaxOrderByAggregateInput = {
 
 export type FillMinOrderByAggregateInput = {
   id?: Prisma.SortOrder
+  sequence?: Prisma.SortOrder
   askedQty?: Prisma.SortOrder
   filledQty?: Prisma.SortOrder
   side?: Prisma.SortOrder
@@ -550,6 +577,7 @@ export type FillMinOrderByAggregateInput = {
 }
 
 export type FillSumOrderByAggregateInput = {
+  sequence?: Prisma.SortOrder
   askedQty?: Prisma.SortOrder
   filledQty?: Prisma.SortOrder
   price?: Prisma.SortOrder
@@ -723,17 +751,26 @@ export type FillUncheckedUpdateManyWithoutTakerOrderNestedInput = {
   deleteMany?: Prisma.FillScalarWhereInput | Prisma.FillScalarWhereInput[]
 }
 
+export type BigIntFieldUpdateOperationsInput = {
+  set?: bigint | number
+  increment?: bigint | number
+  decrement?: bigint | number
+  multiply?: bigint | number
+  divide?: bigint | number
+}
+
 export type EnumfillTypeFieldUpdateOperationsInput = {
   set?: $Enums.fillType
 }
 
 export type FillCreateWithoutMakerInput = {
   id?: string
+  sequence?: bigint | number
   askedQty: number
   filledQty: number
   side: $Enums.orderSide
   type: $Enums.fillType
-  price: number
+  price: runtime.Decimal | runtime.DecimalJsLike | number | string
   asset: $Enums.orderMarket
   createdAt?: Date | string
   updatedAt?: Date | string
@@ -744,11 +781,12 @@ export type FillCreateWithoutMakerInput = {
 
 export type FillUncheckedCreateWithoutMakerInput = {
   id?: string
+  sequence?: bigint | number
   askedQty: number
   filledQty: number
   side: $Enums.orderSide
   type: $Enums.fillType
-  price: number
+  price: runtime.Decimal | runtime.DecimalJsLike | number | string
   asset: $Enums.orderMarket
   takerId: string
   makerOrderId: string
@@ -769,11 +807,12 @@ export type FillCreateManyMakerInputEnvelope = {
 
 export type FillCreateWithoutTakerInput = {
   id?: string
+  sequence?: bigint | number
   askedQty: number
   filledQty: number
   side: $Enums.orderSide
   type: $Enums.fillType
-  price: number
+  price: runtime.Decimal | runtime.DecimalJsLike | number | string
   asset: $Enums.orderMarket
   createdAt?: Date | string
   updatedAt?: Date | string
@@ -784,11 +823,12 @@ export type FillCreateWithoutTakerInput = {
 
 export type FillUncheckedCreateWithoutTakerInput = {
   id?: string
+  sequence?: bigint | number
   askedQty: number
   filledQty: number
   side: $Enums.orderSide
   type: $Enums.fillType
-  price: number
+  price: runtime.Decimal | runtime.DecimalJsLike | number | string
   asset: $Enums.orderMarket
   makerId: string
   makerOrderId: string
@@ -828,11 +868,12 @@ export type FillScalarWhereInput = {
   OR?: Prisma.FillScalarWhereInput[]
   NOT?: Prisma.FillScalarWhereInput | Prisma.FillScalarWhereInput[]
   id?: Prisma.StringFilter<"Fill"> | string
+  sequence?: Prisma.BigIntFilter<"Fill"> | bigint | number
   askedQty?: Prisma.IntFilter<"Fill"> | number
   filledQty?: Prisma.IntFilter<"Fill"> | number
   side?: Prisma.EnumorderSideFilter<"Fill"> | $Enums.orderSide
   type?: Prisma.EnumfillTypeFilter<"Fill"> | $Enums.fillType
-  price?: Prisma.IntFilter<"Fill"> | number
+  price?: Prisma.DecimalFilter<"Fill"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   asset?: Prisma.EnumorderMarketFilter<"Fill"> | $Enums.orderMarket
   makerId?: Prisma.StringFilter<"Fill"> | string
   takerId?: Prisma.StringFilter<"Fill"> | string
@@ -860,11 +901,12 @@ export type FillUpdateManyWithWhereWithoutTakerInput = {
 
 export type FillCreateWithoutMakerOrderInput = {
   id?: string
+  sequence?: bigint | number
   askedQty: number
   filledQty: number
   side: $Enums.orderSide
   type: $Enums.fillType
-  price: number
+  price: runtime.Decimal | runtime.DecimalJsLike | number | string
   asset: $Enums.orderMarket
   createdAt?: Date | string
   updatedAt?: Date | string
@@ -875,11 +917,12 @@ export type FillCreateWithoutMakerOrderInput = {
 
 export type FillUncheckedCreateWithoutMakerOrderInput = {
   id?: string
+  sequence?: bigint | number
   askedQty: number
   filledQty: number
   side: $Enums.orderSide
   type: $Enums.fillType
-  price: number
+  price: runtime.Decimal | runtime.DecimalJsLike | number | string
   asset: $Enums.orderMarket
   makerId: string
   takerId: string
@@ -900,11 +943,12 @@ export type FillCreateManyMakerOrderInputEnvelope = {
 
 export type FillCreateWithoutTakerOrderInput = {
   id?: string
+  sequence?: bigint | number
   askedQty: number
   filledQty: number
   side: $Enums.orderSide
   type: $Enums.fillType
-  price: number
+  price: runtime.Decimal | runtime.DecimalJsLike | number | string
   asset: $Enums.orderMarket
   createdAt?: Date | string
   updatedAt?: Date | string
@@ -915,11 +959,12 @@ export type FillCreateWithoutTakerOrderInput = {
 
 export type FillUncheckedCreateWithoutTakerOrderInput = {
   id?: string
+  sequence?: bigint | number
   askedQty: number
   filledQty: number
   side: $Enums.orderSide
   type: $Enums.fillType
-  price: number
+  price: runtime.Decimal | runtime.DecimalJsLike | number | string
   asset: $Enums.orderMarket
   makerId: string
   takerId: string
@@ -972,11 +1017,12 @@ export type FillUpdateManyWithWhereWithoutTakerOrderInput = {
 
 export type FillCreateManyMakerInput = {
   id?: string
+  sequence?: bigint | number
   askedQty: number
   filledQty: number
   side: $Enums.orderSide
   type: $Enums.fillType
-  price: number
+  price: runtime.Decimal | runtime.DecimalJsLike | number | string
   asset: $Enums.orderMarket
   takerId: string
   makerOrderId: string
@@ -987,11 +1033,12 @@ export type FillCreateManyMakerInput = {
 
 export type FillCreateManyTakerInput = {
   id?: string
+  sequence?: bigint | number
   askedQty: number
   filledQty: number
   side: $Enums.orderSide
   type: $Enums.fillType
-  price: number
+  price: runtime.Decimal | runtime.DecimalJsLike | number | string
   asset: $Enums.orderMarket
   makerId: string
   makerOrderId: string
@@ -1002,11 +1049,12 @@ export type FillCreateManyTakerInput = {
 
 export type FillUpdateWithoutMakerInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
+  sequence?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   askedQty?: Prisma.IntFieldUpdateOperationsInput | number
   filledQty?: Prisma.IntFieldUpdateOperationsInput | number
   side?: Prisma.EnumorderSideFieldUpdateOperationsInput | $Enums.orderSide
   type?: Prisma.EnumfillTypeFieldUpdateOperationsInput | $Enums.fillType
-  price?: Prisma.IntFieldUpdateOperationsInput | number
+  price?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   asset?: Prisma.EnumorderMarketFieldUpdateOperationsInput | $Enums.orderMarket
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -1017,11 +1065,12 @@ export type FillUpdateWithoutMakerInput = {
 
 export type FillUncheckedUpdateWithoutMakerInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
+  sequence?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   askedQty?: Prisma.IntFieldUpdateOperationsInput | number
   filledQty?: Prisma.IntFieldUpdateOperationsInput | number
   side?: Prisma.EnumorderSideFieldUpdateOperationsInput | $Enums.orderSide
   type?: Prisma.EnumfillTypeFieldUpdateOperationsInput | $Enums.fillType
-  price?: Prisma.IntFieldUpdateOperationsInput | number
+  price?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   asset?: Prisma.EnumorderMarketFieldUpdateOperationsInput | $Enums.orderMarket
   takerId?: Prisma.StringFieldUpdateOperationsInput | string
   makerOrderId?: Prisma.StringFieldUpdateOperationsInput | string
@@ -1032,11 +1081,12 @@ export type FillUncheckedUpdateWithoutMakerInput = {
 
 export type FillUncheckedUpdateManyWithoutMakerInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
+  sequence?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   askedQty?: Prisma.IntFieldUpdateOperationsInput | number
   filledQty?: Prisma.IntFieldUpdateOperationsInput | number
   side?: Prisma.EnumorderSideFieldUpdateOperationsInput | $Enums.orderSide
   type?: Prisma.EnumfillTypeFieldUpdateOperationsInput | $Enums.fillType
-  price?: Prisma.IntFieldUpdateOperationsInput | number
+  price?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   asset?: Prisma.EnumorderMarketFieldUpdateOperationsInput | $Enums.orderMarket
   takerId?: Prisma.StringFieldUpdateOperationsInput | string
   makerOrderId?: Prisma.StringFieldUpdateOperationsInput | string
@@ -1047,11 +1097,12 @@ export type FillUncheckedUpdateManyWithoutMakerInput = {
 
 export type FillUpdateWithoutTakerInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
+  sequence?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   askedQty?: Prisma.IntFieldUpdateOperationsInput | number
   filledQty?: Prisma.IntFieldUpdateOperationsInput | number
   side?: Prisma.EnumorderSideFieldUpdateOperationsInput | $Enums.orderSide
   type?: Prisma.EnumfillTypeFieldUpdateOperationsInput | $Enums.fillType
-  price?: Prisma.IntFieldUpdateOperationsInput | number
+  price?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   asset?: Prisma.EnumorderMarketFieldUpdateOperationsInput | $Enums.orderMarket
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -1062,11 +1113,12 @@ export type FillUpdateWithoutTakerInput = {
 
 export type FillUncheckedUpdateWithoutTakerInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
+  sequence?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   askedQty?: Prisma.IntFieldUpdateOperationsInput | number
   filledQty?: Prisma.IntFieldUpdateOperationsInput | number
   side?: Prisma.EnumorderSideFieldUpdateOperationsInput | $Enums.orderSide
   type?: Prisma.EnumfillTypeFieldUpdateOperationsInput | $Enums.fillType
-  price?: Prisma.IntFieldUpdateOperationsInput | number
+  price?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   asset?: Prisma.EnumorderMarketFieldUpdateOperationsInput | $Enums.orderMarket
   makerId?: Prisma.StringFieldUpdateOperationsInput | string
   makerOrderId?: Prisma.StringFieldUpdateOperationsInput | string
@@ -1077,11 +1129,12 @@ export type FillUncheckedUpdateWithoutTakerInput = {
 
 export type FillUncheckedUpdateManyWithoutTakerInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
+  sequence?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   askedQty?: Prisma.IntFieldUpdateOperationsInput | number
   filledQty?: Prisma.IntFieldUpdateOperationsInput | number
   side?: Prisma.EnumorderSideFieldUpdateOperationsInput | $Enums.orderSide
   type?: Prisma.EnumfillTypeFieldUpdateOperationsInput | $Enums.fillType
-  price?: Prisma.IntFieldUpdateOperationsInput | number
+  price?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   asset?: Prisma.EnumorderMarketFieldUpdateOperationsInput | $Enums.orderMarket
   makerId?: Prisma.StringFieldUpdateOperationsInput | string
   makerOrderId?: Prisma.StringFieldUpdateOperationsInput | string
@@ -1092,11 +1145,12 @@ export type FillUncheckedUpdateManyWithoutTakerInput = {
 
 export type FillCreateManyMakerOrderInput = {
   id?: string
+  sequence?: bigint | number
   askedQty: number
   filledQty: number
   side: $Enums.orderSide
   type: $Enums.fillType
-  price: number
+  price: runtime.Decimal | runtime.DecimalJsLike | number | string
   asset: $Enums.orderMarket
   makerId: string
   takerId: string
@@ -1107,11 +1161,12 @@ export type FillCreateManyMakerOrderInput = {
 
 export type FillCreateManyTakerOrderInput = {
   id?: string
+  sequence?: bigint | number
   askedQty: number
   filledQty: number
   side: $Enums.orderSide
   type: $Enums.fillType
-  price: number
+  price: runtime.Decimal | runtime.DecimalJsLike | number | string
   asset: $Enums.orderMarket
   makerId: string
   takerId: string
@@ -1122,11 +1177,12 @@ export type FillCreateManyTakerOrderInput = {
 
 export type FillUpdateWithoutMakerOrderInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
+  sequence?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   askedQty?: Prisma.IntFieldUpdateOperationsInput | number
   filledQty?: Prisma.IntFieldUpdateOperationsInput | number
   side?: Prisma.EnumorderSideFieldUpdateOperationsInput | $Enums.orderSide
   type?: Prisma.EnumfillTypeFieldUpdateOperationsInput | $Enums.fillType
-  price?: Prisma.IntFieldUpdateOperationsInput | number
+  price?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   asset?: Prisma.EnumorderMarketFieldUpdateOperationsInput | $Enums.orderMarket
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -1137,11 +1193,12 @@ export type FillUpdateWithoutMakerOrderInput = {
 
 export type FillUncheckedUpdateWithoutMakerOrderInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
+  sequence?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   askedQty?: Prisma.IntFieldUpdateOperationsInput | number
   filledQty?: Prisma.IntFieldUpdateOperationsInput | number
   side?: Prisma.EnumorderSideFieldUpdateOperationsInput | $Enums.orderSide
   type?: Prisma.EnumfillTypeFieldUpdateOperationsInput | $Enums.fillType
-  price?: Prisma.IntFieldUpdateOperationsInput | number
+  price?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   asset?: Prisma.EnumorderMarketFieldUpdateOperationsInput | $Enums.orderMarket
   makerId?: Prisma.StringFieldUpdateOperationsInput | string
   takerId?: Prisma.StringFieldUpdateOperationsInput | string
@@ -1152,11 +1209,12 @@ export type FillUncheckedUpdateWithoutMakerOrderInput = {
 
 export type FillUncheckedUpdateManyWithoutMakerOrderInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
+  sequence?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   askedQty?: Prisma.IntFieldUpdateOperationsInput | number
   filledQty?: Prisma.IntFieldUpdateOperationsInput | number
   side?: Prisma.EnumorderSideFieldUpdateOperationsInput | $Enums.orderSide
   type?: Prisma.EnumfillTypeFieldUpdateOperationsInput | $Enums.fillType
-  price?: Prisma.IntFieldUpdateOperationsInput | number
+  price?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   asset?: Prisma.EnumorderMarketFieldUpdateOperationsInput | $Enums.orderMarket
   makerId?: Prisma.StringFieldUpdateOperationsInput | string
   takerId?: Prisma.StringFieldUpdateOperationsInput | string
@@ -1167,11 +1225,12 @@ export type FillUncheckedUpdateManyWithoutMakerOrderInput = {
 
 export type FillUpdateWithoutTakerOrderInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
+  sequence?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   askedQty?: Prisma.IntFieldUpdateOperationsInput | number
   filledQty?: Prisma.IntFieldUpdateOperationsInput | number
   side?: Prisma.EnumorderSideFieldUpdateOperationsInput | $Enums.orderSide
   type?: Prisma.EnumfillTypeFieldUpdateOperationsInput | $Enums.fillType
-  price?: Prisma.IntFieldUpdateOperationsInput | number
+  price?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   asset?: Prisma.EnumorderMarketFieldUpdateOperationsInput | $Enums.orderMarket
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -1182,11 +1241,12 @@ export type FillUpdateWithoutTakerOrderInput = {
 
 export type FillUncheckedUpdateWithoutTakerOrderInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
+  sequence?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   askedQty?: Prisma.IntFieldUpdateOperationsInput | number
   filledQty?: Prisma.IntFieldUpdateOperationsInput | number
   side?: Prisma.EnumorderSideFieldUpdateOperationsInput | $Enums.orderSide
   type?: Prisma.EnumfillTypeFieldUpdateOperationsInput | $Enums.fillType
-  price?: Prisma.IntFieldUpdateOperationsInput | number
+  price?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   asset?: Prisma.EnumorderMarketFieldUpdateOperationsInput | $Enums.orderMarket
   makerId?: Prisma.StringFieldUpdateOperationsInput | string
   takerId?: Prisma.StringFieldUpdateOperationsInput | string
@@ -1197,11 +1257,12 @@ export type FillUncheckedUpdateWithoutTakerOrderInput = {
 
 export type FillUncheckedUpdateManyWithoutTakerOrderInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
+  sequence?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   askedQty?: Prisma.IntFieldUpdateOperationsInput | number
   filledQty?: Prisma.IntFieldUpdateOperationsInput | number
   side?: Prisma.EnumorderSideFieldUpdateOperationsInput | $Enums.orderSide
   type?: Prisma.EnumfillTypeFieldUpdateOperationsInput | $Enums.fillType
-  price?: Prisma.IntFieldUpdateOperationsInput | number
+  price?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   asset?: Prisma.EnumorderMarketFieldUpdateOperationsInput | $Enums.orderMarket
   makerId?: Prisma.StringFieldUpdateOperationsInput | string
   takerId?: Prisma.StringFieldUpdateOperationsInput | string
@@ -1214,6 +1275,7 @@ export type FillUncheckedUpdateManyWithoutTakerOrderInput = {
 
 export type FillSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
   id?: boolean
+  sequence?: boolean
   askedQty?: boolean
   filledQty?: boolean
   side?: boolean
@@ -1234,6 +1296,7 @@ export type FillSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = r
 
 export type FillSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
   id?: boolean
+  sequence?: boolean
   askedQty?: boolean
   filledQty?: boolean
   side?: boolean
@@ -1254,6 +1317,7 @@ export type FillSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Extensio
 
 export type FillSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
   id?: boolean
+  sequence?: boolean
   askedQty?: boolean
   filledQty?: boolean
   side?: boolean
@@ -1274,6 +1338,7 @@ export type FillSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Extensio
 
 export type FillSelectScalar = {
   id?: boolean
+  sequence?: boolean
   askedQty?: boolean
   filledQty?: boolean
   side?: boolean
@@ -1288,7 +1353,7 @@ export type FillSelectScalar = {
   updatedAt?: boolean
 }
 
-export type FillOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "askedQty" | "filledQty" | "side" | "type" | "price" | "asset" | "makerId" | "takerId" | "makerOrderId" | "takerOrderId" | "createdAt" | "updatedAt", ExtArgs["result"]["fill"]>
+export type FillOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "sequence" | "askedQty" | "filledQty" | "side" | "type" | "price" | "asset" | "makerId" | "takerId" | "makerOrderId" | "takerOrderId" | "createdAt" | "updatedAt", ExtArgs["result"]["fill"]>
 export type FillInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   maker?: boolean | Prisma.UserDefaultArgs<ExtArgs>
   taker?: boolean | Prisma.UserDefaultArgs<ExtArgs>
@@ -1318,11 +1383,12 @@ export type $FillPayload<ExtArgs extends runtime.Types.Extensions.InternalArgs =
   }
   scalars: runtime.Types.Extensions.GetPayloadResult<{
     id: string
+    sequence: bigint
     askedQty: number
     filledQty: number
     side: $Enums.orderSide
     type: $Enums.fillType
-    price: number
+    price: runtime.Decimal
     asset: $Enums.orderMarket
     makerId: string
     takerId: string
@@ -1758,11 +1824,12 @@ export interface Prisma__FillClient<T, Null = never, ExtArgs extends runtime.Typ
  */
 export interface FillFieldRefs {
   readonly id: Prisma.FieldRef<"Fill", 'String'>
+  readonly sequence: Prisma.FieldRef<"Fill", 'BigInt'>
   readonly askedQty: Prisma.FieldRef<"Fill", 'Int'>
   readonly filledQty: Prisma.FieldRef<"Fill", 'Int'>
   readonly side: Prisma.FieldRef<"Fill", 'orderSide'>
   readonly type: Prisma.FieldRef<"Fill", 'fillType'>
-  readonly price: Prisma.FieldRef<"Fill", 'Int'>
+  readonly price: Prisma.FieldRef<"Fill", 'Decimal'>
   readonly asset: Prisma.FieldRef<"Fill", 'orderMarket'>
   readonly makerId: Prisma.FieldRef<"Fill", 'String'>
   readonly takerId: Prisma.FieldRef<"Fill", 'String'>

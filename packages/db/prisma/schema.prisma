@@ -28,7 +28,10 @@ model Order {
   userId        String
   user          User              @relation(references: [id], fields: [userId], onDelete: Cascade)
   market        orderMarket
-  price         Int
+  price         Decimal @db.Decimal(14, 2)
+  triggerPrice  Decimal? @db.Decimal(14, 2)
+  triggeredAt   DateTime?
+  displayQty    Int?
   qty           Int
   filledQty     Int
   side          orderSide
@@ -46,11 +49,12 @@ model Order {
 model Fill {
   id            String         @id       @default(uuid())
 
+  sequence      BigInt @unique @default(autoincrement())
   askedQty      Int
   filledQty     Int
   side          orderSide
   type          fillType
-  price         Int
+  price         Decimal @db.Decimal(14, 2)
   asset         orderMarket
 
   makerId       String

@@ -90,6 +90,9 @@ export const OrderScalarFieldEnum = {
   userId: 'userId',
   market: 'market',
   price: 'price',
+  triggerPrice: 'triggerPrice',
+  triggeredAt: 'triggeredAt',
+  displayQty: 'displayQty',
   qty: 'qty',
   filledQty: 'filledQty',
   side: 'side',
@@ -104,6 +107,7 @@ export type OrderScalarFieldEnum = (typeof OrderScalarFieldEnum)[keyof typeof Or
 
 export const FillScalarFieldEnum = {
   id: 'id',
+  sequence: 'sequence',
   askedQty: 'askedQty',
   filledQty: 'filledQty',
   side: 'side',
@@ -154,4 +158,12 @@ export const QueryMode = {
 } as const
 
 export type QueryMode = (typeof QueryMode)[keyof typeof QueryMode]
+
+
+export const NullsOrder = {
+  first: 'first',
+  last: 'last'
+} as const
+
+export type NullsOrder = (typeof NullsOrder)[keyof typeof NullsOrder]
 
