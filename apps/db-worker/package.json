@@ -10,7 +10,7 @@
     "@types/bun": "latest",
     "@repo/db": "workspace:*",
     "@repo/common": "workspace:*",
-    "@repo/redis": "workspace:*"
+    "@repo/engine": "workspace:*"
   },
   "peerDependencies": {
     "typescript": "^5"
