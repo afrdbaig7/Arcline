@@ -1,0 +1,49 @@
+# Overlay for dev.docker-compose.yml. Ports for operators stay on loopback.
+services:
+  http:
+    environment:
+      OTEL_EXPORTER_OTLP_TRACES_ENDPOINT: http://jaeger:4318/v1/traces
+    healthcheck:
+      test: ["CMD","bun","-e","fetch('http://localhost:4000/health/live').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 5s
+      timeout: 3s
+      retries: 18
+  engine:
+    depends_on:
+      http:
+        condition: service_healthy
+    environment:
+      OTEL_EXPORTER_OTLP_TRACES_ENDPOINT: http://jaeger:4318/v1/traces
+  db_worker:
+    depends_on:
+      http:
+        condition: service_healthy
+    environment:
+      ARCLINE_ALERT_WEBHOOK: ${ARCLINE_ALERT_WEBHOOK:-}
+      ARCLINE_AUDIT_MS: "10000"
+  jaeger:
+    image: jaegertracing/all-in-one:1.62.0
+    environment:
+      COLLECTOR_OTLP_ENABLED: "true"
+      MEMORY_MAX_TRACES: "10000"
+    ports:
+      - "127.0.0.1:16686:16686"
+  prometheus:
+    image: prom/prometheus:v3.5.0
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./monitoring/alerts.yml:/etc/prometheus/alerts.yml:ro
+    ports:
+      - "127.0.0.1:9090:9090"
+  grafana:
+    image: grafana/grafana:12.1.1
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${ARCLINE_GRAFANA_PASSWORD:?set a local Grafana password}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/arcline/exchange.json
+    ports:
+      - "127.0.0.1:3100:3000"
+    volumes:
+      - ./monitoring/grafana:/etc/grafana/provisioning:ro
+      - ./monitoring/dashboards:/var/lib/arcline:ro
+    depends_on: [prometheus,jaeger]
