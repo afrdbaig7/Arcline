@@ -345,7 +345,7 @@ body:has(dialog[open]) {
     font-size: 24px;
   }
 }
-@media (max-width: 840px) {
+@media (max-width: 980px) {
   .nav-actions .mobile-only,
   .nav-links.open .mobile-only {
     display: flex;

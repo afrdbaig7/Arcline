@@ -14,6 +14,7 @@ const destinations = [
   ["Overview", "/"],
   ["Trading desk", tradePath],
   ["Arc Console", "/console"],
+  ["Status", "/status"],
   ["How it works", "/#guide"],
 ];
 

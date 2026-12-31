@@ -1,5 +1,6 @@
 "use client";
 import {
+  Activity,
   Search,
   ArrowUpRight,
   X,
@@ -17,6 +18,12 @@ import { useState, useEffect, useRef } from "react";
 import { tradePath } from "@/utils";
 
 const pages = [
+  {
+    name: "System health",
+    detail: "Live exchange status",
+    href: "/status",
+    icon: Activity,
+  },
   {
     name: "Trading desk",
     detail: "AXIS / INR · Buy & sell",
