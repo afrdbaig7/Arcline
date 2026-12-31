@@ -1,0 +1,111 @@
+.dialog {
+  margin: auto;
+  width: min(460px, 93vw);
+  max-height: 82dvh;
+  overflow: auto;
+  border-radius: 20px;
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--stroke);
+  box-shadow: 0 25px 100px #0008;
+}
+.dialog::backdrop {
+  background: #000a;
+  backdrop-filter: blur(5px);
+}
+.body {
+  padding: 26px;
+  position: relative;
+}
+.close {
+  display: grid;
+  place-items: center;
+  position: absolute;
+  right: 18px;
+  top: 18px;
+  width: 34px;
+  height: 34px;
+  background: var(--raised);
+  border-radius: 50%;
+}
+.kicker,
+.next {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--acid);
+  font-size: 14px;
+}
+.body h2 {
+  font-size: 26px;
+  margin: 14px 0 3px;
+  font-weight: 550;
+  letter-spacing: -0.04em;
+}
+.body code,
+.body time,
+.body span,
+.body small {
+  color: var(--muted);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.body ol {
+  padding: 26px 0 0 6px;
+}
+.body li {
+  border-left: 1px solid #c1fa5840;
+  padding: 0 0 24px 19px;
+  position: relative;
+}
+.body li:last-child {
+  border-color: transparent;
+}
+.body li:before {
+  content: "";
+  width: 9px;
+  height: 9px;
+  background: var(--acid);
+  border-radius: 50%;
+  position: absolute;
+  left: -5px;
+  top: 7px;
+}
+.body li:first-child:before {
+  box-shadow: 0 0 0 5px #c1fa5815;
+}
+.body li > div:first-child {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.body strong {
+  font-size: 16px;
+  font-weight: 540;
+}
+.body time,
+.body code {
+  display: block;
+  margin-top: 3px;
+}
+.body span {
+  font-family: var(--mono);
+}
+.outcome {
+  font-size: 13px;
+  color: #dce2df;
+  margin-top: 8px;
+}
+.body li p {
+  color: var(--up);
+  font-size: 14px;
+  margin-top: 5px;
+}
+@media (max-width: 480px) {
+  .body {
+    padding: 20px;
+  }
+  .body code {
+    font-size: 11px;
+  }
+}

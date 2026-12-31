@@ -1,8 +1,9 @@
 "use client";
 
+import OrderTimeline from "./order-timeline";
 import Ledger from "./ledger";
 import { useState } from "react";
-import { RefreshCw } from "lucide-react";
+import { History, RefreshCw } from "lucide-react";
 import type { AccountFill, Order } from "@repo/common/common";
 import { decimal } from "@/utils";
 import styles from "@/screens/desk.module.css";
@@ -43,12 +44,26 @@ export default function Activity({
   refresh,
 }: ActivityProps) {
   const [tab, setTab] = useState<(typeof tabs)[number]>("Balances");
+  const [inspect, setInspect] = useState("");
   const [revision, bump] = useState(0);
   const orders = balance.orders.filter((o) => o.market === asset).reverse();
+  const selected = orders.find((o) => o.id === inspect);
   const fills = balance.fills.filter((f) => f.asset === asset).reverse();
 
   return (
     <section className={styles.activity}>
+      {selected && (
+        <OrderTimeline
+          key={[
+            selected.id,
+            selected.status,
+            selected.filledQty,
+            selected.updatedAt,
+          ].join("-")}
+          order={selected}
+          dismiss={() => setInspect("")}
+        />
+      )}
       <header className={styles.bar}>
         {tabs.map((name) => (
           <button
@@ -101,7 +116,7 @@ export default function Activity({
                 <thead>
                   <tr>
                     <th>Side</th>
-                    <th>Status</th>
+                    <th>Status / Timeline</th>
                     <th>Type</th>
                     <th>Limit</th>
                     <th>Avg. fill</th>
@@ -116,7 +131,17 @@ export default function Activity({
                       <td className={order.side === "BUY" ? "up" : "down"}>
                         {order.side}
                       </td>
-                      <td>{order.status.replaceAll("_", " ")}</td>
+                      <td>
+                        <button
+                          className="text-link"
+                          title="Order timeline"
+                          aria-label={"Timeline for " + order.id}
+                          onClick={() => setInspect(order.id)}
+                        >
+                          {order.status.replaceAll("_", " ")}{" "}
+                          <History size={13} />
+                        </button>
+                      </td>
                       <td>
                         {order.triggerPrice
                           ? "STOP " +
