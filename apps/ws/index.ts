@@ -15,7 +15,11 @@ wss.on("connection", (ws) => {
     try {
       const { type, payload } = JSON.parse(data.toString());
       if (type === "SUBSCRIBE")
-        wsUserManager.add(ws, payload?.symbol ?? "INR-AXIS");
+        wsUserManager.add(
+          ws,
+          payload?.symbol ?? "INR-AXIS",
+          payload?.accountHints === true,
+        );
     } catch {
       ws.close(1007, "Invalid JSON");
     }
