@@ -1,11 +1,9 @@
 import { createClient } from "redis";
 import {
   ORDER_ENGINE_STREAM_CONFIGS,
-  COMMON_STREAM_CONFIGS,
   HTTP_BACKEND_STREAM_CONFIGS,
   type EngineResponse,
   type RedisQueueData,
-  type RedisDbQueueData,
 } from "@repo/common/common";
 
 const url = process.env.REDIS_URL;
@@ -80,12 +78,6 @@ export function request(
   });
 }
 
-export async function persist(event: RedisDbQueueData) {
-  await client.xAdd(COMMON_STREAM_CONFIGS.stream, "*", {
-    data: JSON.stringify(event),
-  });
-}
-
 type Stream = typeof ORDER_ENGINE_STREAM_CONFIGS;
 // One ordered consumer for each service. Retry pending work before reading new entries.
 export async function consume<T>(
@@ -96,15 +88,19 @@ export async function consume<T>(
   const reader = client.duplicate();
   reader.on("error", (error) => console.error("Redis reader error", error));
   await reader.connect();
-  try {
-    await client.xGroupCreate(key, group, "0", { MKSTREAM: true });
-  } catch (error) {
-    if (!String(error).includes("BUSYGROUP")) throw error;
-  }
+  let needsGroup = true;
   let recovering = true;
   let handled: string | undefined;
   for (;;) {
     try {
+      if (needsGroup) {
+        try {
+          await client.xGroupCreate(key, group, "0", { MKSTREAM: true });
+        } catch (error) {
+          if (!String(error).includes("BUSYGROUP")) throw error;
+        }
+        needsGroup = false;
+      }
       const reply = await reader.xReadGroup(
         group,
         "primary",
@@ -136,6 +132,7 @@ export async function consume<T>(
       handled = undefined;
     } catch (error) {
       console.error("Retrying stream", key, error);
+      if (String(error).includes("NOGROUP")) needsGroup = true;
       recovering = true;
       await new Promise((resolve) => setTimeout(resolve, 500));
     }

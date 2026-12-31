@@ -1,49 +1,16 @@
-import { prisma } from "@repo/db/db";
-import { consume } from "@repo/redis/redis";
-import {
-  COMMON_STREAM_CONFIGS,
-  type RedisDbQueueData,
-} from "@repo/common/common";
+import { recover, report } from "@repo/engine/audit";
+import { setTimeout as wait } from "node:timers/promises";
 
-// Only acknowledge the stream after the whole execution has committed.
-await consume<RedisDbQueueData>(COMMON_STREAM_CONFIGS, async (event) => {
-  if (event.type === "cancel_order") {
-    await prisma.order.update({
-      where: { id: event.data.orderId, userId: event.data.userId },
-      data: { status: "CANCELLED" },
-    });
-    return;
+// The matching process commits all writes. Independently replay and compare
+// the projections at a consistent cut, without taking a lock on the live book.
+const interval = Number(process.env.ARCLINE_AUDIT_MS ?? 60000);
+if (!Number.isSafeInteger(interval) || interval < 1000)
+  throw new Error("Invalid ARCLINE_AUDIT_MS");
+for (;;) {
+  await wait(interval);
+  try {
+    console.log("Reconciliation passed", report(await recover()));
+  } catch (error) {
+    console.error("RECONCILIATION FAILED", error);
   }
-  if (event.type !== "create_order_fills_position") return;
-  const { order, makerOrders = [], fills, replaced, positions } = event.data;
-  await prisma.$transaction(async (tx) => {
-    if (replaced)
-      await tx.order.update({
-        where: { id: replaced.id },
-        data: { status: "CANCELLED", updatedAt: replaced.updatedAt },
-      });
-    const { averagePrice: _average, ...row } = order;
-    await tx.order.upsert({
-      where: { id: row.id },
-      create: row,
-      update: {
-        triggeredAt: row.triggeredAt,
-        status: row.status,
-        filledQty: row.filledQty,
-        updatedAt: row.updatedAt,
-      },
-    });
-    for (const maker of makerOrders)
-      await tx.order.update({
-        where: { id: maker.id },
-        data: {
-          filledQty: maker.filledQty,
-          status: maker.status,
-          updatedAt: maker.updatedAt,
-        },
-      });
-    if (fills.length)
-      await tx.fill.createMany({ data: fills, skipDuplicates: true });
-    if (positions.length) await tx.position.createMany({ data: positions });
-  });
-});
+}
