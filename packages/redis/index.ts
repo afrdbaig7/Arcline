@@ -1,219 +1,143 @@
-import { createClient, type RedisClientType } from "redis";
+import { createClient } from "redis";
 import {
-  GROUPS,
+  ORDER_ENGINE_STREAM_CONFIGS,
+  COMMON_STREAM_CONFIGS,
+  HTTP_BACKEND_STREAM_CONFIGS,
   type EngineResponse,
-  type MessageType,
-  type REDIS_QUEUE_TYPE,
-  type RedisDbQueueData,
   type RedisQueueData,
-  type RedisWsQueueData,
+  type RedisDbQueueData,
 } from "@repo/common/common";
 
-const REDIS_URL = process.env.REDIS_URL ?? undefined;
+const url = process.env.REDIS_URL;
+const client = createClient({ url, disableOfflineQueue: true });
+client.on("error", (error) => console.error("Redis command error", error));
+await client.connect();
 
-class RedisManager {
-  private static instance: RedisManager;
-  private publisher: RedisClientType;
-  private subscriber: RedisClientType;
-  private client: RedisClientType;
-
-  constructor() {
-    this.publisher = createClient({
-      url: REDIS_URL,
-    });
-    this.subscriber = createClient({
-      url: REDIS_URL,
-    });
-    this.client = createClient({
-      url: REDIS_URL,
-    });
-  }
-
-  static getInstance = async (): Promise<RedisManager> => {
-    if (!RedisManager.instance) {
-      const instance = new RedisManager();
-      await instance.init();
-      RedisManager.instance = instance;
-    }
-    return RedisManager.instance;
-  };
-
-  private init = async () => {
-    await this.initClients();
-    this.publisher.on("error", () => console.error);
-    this.client.on("error", () => console.error);
-    this.subscriber.on("error", () => console.error);
-    await this.client.ping();
-    await this.createGroups();
-  };
-
-  private initClients = async () => {
-    try {
-      await Promise.all([
-        this.publisher.connect(),
-        this.subscriber.connect(),
-        this.client.connect(),
-      ]);
-    } catch (e) {
-      console.log("error connecting to redis ", e);
-    }
-  };
-
-  // waitForData = async (data: RedisQueueData, REDIS_QUEUE: REDIS_QUEUE_TYPE) => {
-  //   console.log("queue in wait ", REDIS_QUEUE);
-
-  //   return new Promise<EngineResponse>((res) => {
-  //     this.subscriber.subscribe(data.clientId, (message) => {
-  //       this.subscriber.unsubscribe(data.clientId);
-  //       res(JSON.parse(message));
-  //     });
-  //     this.publisher.lPush(REDIS_QUEUE, JSON.stringify(data));
-  //   });
-  // };
-
-  private createGroups = async () => {
-    for (const { consumer_grp, group_name, stream } of GROUPS) {
-      try {
-        await this.client.xGroupCreate(stream, group_name, "0", {
-          MKSTREAM: true,
-        });
-        console.log("group: ", group_name, "created");
-      } catch {
-        console.log("group: ", group_name, "already exists");
-      }
-    }
-  };
-
-  pushDataInQueue = (data: RedisQueueData, REDIS_QUEUE: REDIS_QUEUE_TYPE) => {
-    this.publisher.lPush(REDIS_QUEUE, JSON.stringify(data));
-  };
-
-  pushDataInOrderQueue = (
-    data: RedisDbQueueData,
-    REDIS_QUEUE: REDIS_QUEUE_TYPE,
-  ) => {
-    this.publisher.lPush(REDIS_QUEUE, JSON.stringify(data));
-  };
-
-  pushDataInWsQueue = (
-    data: RedisWsQueueData,
-    REDIS_QUEUE: REDIS_QUEUE_TYPE,
-  ) => {
-    this.publisher.lPush(REDIS_QUEUE, JSON.stringify(data));
-  };
-
-  publishData = async (key: string, data: EngineResponse) => {
-    this.publisher.publish(key, JSON.stringify(data));
-  };
-
-  publishData2 = async (key: string, data: unknown) => {
-    this.publisher.publish(key, JSON.stringify(data));
-  };
-
-  getDataFromQueue = async (REDIS_QUEUE: REDIS_QUEUE_TYPE) => {
-    return await this.client.brPop(REDIS_QUEUE, 0);
-  };
-
-  subscribe = async (key: string, onMessage: (data: RedisDbQueueData) => void) => {
-    await this.subscriber.subscribe(key, (message) => {
-      onMessage(JSON.parse(message));
-    });
-  };
-
-  addToStream = async (
-    group_stream: string,
-    data:
-      | { type: "http-to-engine"; data: RedisQueueData }
-      | { type: "engine-to-http"; data: EngineResponse }
-      | { type: "engine-to-common"; data: RedisDbQueueData },
-  ) => {
-    return await this.client.xAdd(group_stream, "*", {
-      data: JSON.stringify(data.data),
-    });
-  };
-
-  getFromStream = async (
-    group_name: string,
-    group_consumer: string,
-    group_stream: string,
-  ) => {
-    const res = await this.client.xReadGroup(
-      group_name,
-      group_consumer,
-      [
-        {
-          id: ">",
-          key: group_stream,
-        },
-      ],
-      {
-        COUNT: 1,
-        BLOCK: 0,
-      },
-    );
-
-    if (!res) return;
-    if (!Array.isArray(res)) return;
-
-    return res[0] as MessageType;
-  };
-
-  getFromSingleStream = async (group_stream: string, after = "$") => {
-    const res = await this.client.xRead(
-      {
-        id: after,
-        key: group_stream,
-      },
-      {
-        COUNT: 1,
-        BLOCK: 0,
-      },
-    );
-
-    if (!res) return;
-    if (!Array.isArray(res)) return;
-
-    return res[0] as MessageType;
-  };
-
-  acknowledgeMent = async (
-    group_stream: string,
-    group_name: string,
-    particular_message_id: string,
-  ) => {
-    const res = await this.client.xAck(
-      group_stream,
-      group_name,
-      particular_message_id,
-    );
-    console.log("acknowledgeMent", res);
-  };
-
-  waitForData = async (
-    group_name: string,
-    group_consumer: string,
-    group_stream: string,
-    response_steam: string,
-    data:
-      | { type: "http-to-engine"; data: RedisQueueData }
-      | { type: "engine-to-http"; data: EngineResponse }
-      | { type: "engine-to-common"; data: RedisDbQueueData },
-  ) => {
-    return new Promise<MessageType>(async (res, rej) => {
-      const putting_stream_message_id = await this.addToStream(
-        response_steam,
-        data,
-      );
-
-      const response = await this.getFromStream(
-        group_name,
-        group_consumer,
-        group_stream,
-      );
-
-      if (response) res({ ...response, putting_stream_message_id });
-    });
-  };
+export async function subscribe(
+  channel: string,
+  receive: (message: string) => void,
+) {
+  const subscriber = client.duplicate();
+  subscriber.on("error", (error) =>
+    console.error("Redis subscription error", error),
+  );
+  await subscriber.connect();
+  await subscriber.subscribe(channel, receive);
+  return subscriber;
 }
 
-export const redisManager = await RedisManager.getInstance();
+export async function publish(channel: string, event: unknown) {
+  await client.publish(channel, JSON.stringify(event));
+}
+
+// A single subscription per HTTP process. Match the request before resolving it.
+const pending = new Map<string, (r: EngineResponse) => void>();
+let ready: ReturnType<typeof subscribe> | undefined;
+export function request(
+  command: RedisQueueData,
+  timeout = 5000,
+): Promise<EngineResponse> {
+  const { clientId } = command;
+  return new Promise((resolve) => {
+    const finish = (response: EngineResponse) => {
+      clearTimeout(timer);
+      pending.delete(clientId);
+      resolve(response);
+    };
+    const timer = setTimeout(
+      () =>
+        finish({
+          clientId,
+          ok: false,
+          status: 504,
+          error: "Exchange timeout. Retry with the same order key.",
+        }),
+      timeout,
+    );
+    pending.set(clientId, finish);
+    ready ??= subscribe(HTTP_BACKEND_STREAM_CONFIGS.stream, (message) => {
+      const r: EngineResponse = JSON.parse(message);
+      pending.get(r.clientId)?.(r);
+    }).catch((error) => {
+      ready = undefined;
+      throw error;
+    });
+    void ready
+      .then(async () => {
+        if (pending.has(clientId))
+          await client.xAdd(ORDER_ENGINE_STREAM_CONFIGS.stream, "*", {
+            data: JSON.stringify(command),
+          });
+      })
+      .catch(() =>
+        finish({
+          clientId,
+          ok: false,
+          status: 503,
+          error: "Exchange unavailable",
+        }),
+      );
+  });
+}
+
+export async function persist(event: RedisDbQueueData) {
+  await client.xAdd(COMMON_STREAM_CONFIGS.stream, "*", {
+    data: JSON.stringify(event),
+  });
+}
+
+type Stream = typeof ORDER_ENGINE_STREAM_CONFIGS;
+// One ordered consumer for each service. Retry pending work before reading new entries.
+export async function consume<T>(
+  stream: Stream,
+  handle: (data: T) => Promise<void>,
+) {
+  const { group_name: group, stream: key } = stream;
+  const reader = client.duplicate();
+  reader.on("error", (error) => console.error("Redis reader error", error));
+  await reader.connect();
+  try {
+    await client.xGroupCreate(key, group, "0", { MKSTREAM: true });
+  } catch (error) {
+    if (!String(error).includes("BUSYGROUP")) throw error;
+  }
+  let recovering = true;
+  let handled: string | undefined;
+  for (;;) {
+    try {
+      const reply = await reader.xReadGroup(
+        group,
+        "primary",
+        { key, id: recovering ? "0" : ">" },
+        { COUNT: 1, BLOCK: 2000 },
+      );
+      const entry = Array.isArray(reply)
+        ? (
+            reply[0] as
+              | { messages: { id: string; message: { data: string } }[] }
+              | undefined
+          )?.messages[0]
+        : undefined;
+      if (!entry) {
+        recovering = false;
+        continue;
+      }
+      // If only the acknowledgement failed, retry it without executing the command again.
+      if (handled !== entry.id) {
+        await handle(JSON.parse(entry.message.data));
+        handled = entry.id;
+      }
+      // These are single-consumer-group work queues. Retire only acknowledged work.
+      await client
+        .multi()
+        .xAck(key, group, entry.id)
+        .xDel(key, entry.id)
+        .exec();
+      handled = undefined;
+    } catch (error) {
+      console.error("Retrying stream", key, error);
+      recovering = true;
+      await new Promise((resolve) => setTimeout(resolve, 500));
+    }
+  }
+}

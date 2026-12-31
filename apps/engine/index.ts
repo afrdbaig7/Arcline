@@ -1,51 +1,54 @@
-import { ORDER_ENGINE_STREAM_CONFIGS, type RedisQueueData } from "@repo/common/common";
-import { redisManager } from "@repo/redis/redis";
-import { engineRequestHandler } from "./lib";
+import {
+  ORDER_ENGINE_STREAM_CONFIGS,
+  type RedisQueueData,
+  type RedisDbQueueData,
+} from "@repo/common/common";
+import { consume, persist, publish } from "@repo/redis/redis";
+import { execute } from "./lib";
+import { SpotEngine } from "./spot";
+import { checkpoint, restore } from "./engine-store";
 
-async function main() {
-  for (;;) {
-    let clientId = "";
-    let responseStream = ""
-
-    try {
-      const res = await redisManager.getFromStream(
-        ORDER_ENGINE_STREAM_CONFIGS.group_name,
-        ORDER_ENGINE_STREAM_CONFIGS.consumer_grp,
-        ORDER_ENGINE_STREAM_CONFIGS.stream,
-      );
-
-      if (!res) continue;
-
-      const parsedResponse = JSON.parse(
-        res.messages[0]!.message.data ?? "{}",
-      ) as RedisQueueData;
-
-      const engineResponse = engineRequestHandler(parsedResponse);
-
-      responseStream = parsedResponse.responseStream;
-
-      const waiting_steam_message_id = await redisManager.addToStream(parsedResponse.responseStream, {
-        type: "engine-to-http",
-        data: engineResponse,
-      });
-      
-      await redisManager.acknowledgeMent(
-        parsedResponse.responseStream,
-        parsedResponse.responseGroup,
-        waiting_steam_message_id
-      );
-    } catch (e) {
-      await redisManager.addToStream(responseStream, {
-        type: "engine-to-http",
-        data: {
-          clientId,
-          ok: false,
-          error: "Something went wrong",
-        },
-      });
-    }
+let events: RedisDbQueueData[] = [];
+const engine = new SpotEngine({
+  initialCash: process.env.ARCLINE_PRACTICE === "1" ? 100000 : 10000,
+  snapshot: restore(),
+  publish: (event) => events.push(event),
+});
+let dirty = false;
+function save() {
+  if (dirty) {
+    checkpoint(engine.snapshot());
+    dirty = false;
   }
 }
+setInterval(save, 5000);
+for (const signal of ["SIGTERM", "SIGINT"] as const)
+  process.once(signal, () => {
+    save();
+    process.exit(0);
+  });
 
-main();
-// setInterval(checkLiquidation, 3 * 1000);
+// Retain the result across transient Redis errors so each command mutates state once.
+function prepare(cmd: RedisQueueData) {
+  events = [];
+  const result = execute(engine, cmd);
+  const changed = events.length > 0;
+  if (changed || cmd.type === "add_user_balance") dirty = true;
+  return { result, changes: events, changed };
+}
+let inFlight: ReturnType<typeof prepare> | undefined;
+await consume<RedisQueueData>(ORDER_ENGINE_STREAM_CONFIGS, async (cmd) => {
+  inFlight ??= prepare(cmd);
+  while (inFlight.changes.length) {
+    await persist(inFlight.changes[0]!);
+    inFlight.changes.shift();
+  }
+  if (inFlight.changed) {
+    await publish("arcline:depth", {
+      AXIS: engine.depth("AXIS"),
+      TATA: engine.depth("TATA"),
+    });
+  }
+  await publish(cmd.responseStream, inFlight.result);
+  inFlight = undefined;
+});
