@@ -2,11 +2,13 @@ import assert from "node:assert/strict";
 import { once } from "node:events";
 import { setTimeout as wait } from "node:timers/promises";
 
-async function api(path, body, token) {
-  const res = await fetch("http://127.0.0.1:4000" + path, {
+let base, web;
+async function api(path, body, token, key) {
+  const res = await fetch(base + path, {
     method: body ? "POST" : "GET",
     headers: {
       "Content-Type": "application/json",
+      ...(key ? { "Idempotency-Key": key } : {}),
       ...(token ? { Authorization: "Bearer " + token } : {}),
     },
     body: JSON.stringify(body),
@@ -15,6 +17,20 @@ async function api(path, body, token) {
   const result = await res.json();
   if (!res.ok) throw new Error(path + " " + JSON.stringify(result));
   return result;
+}
+async function persistedCandles(asset, volume, close) {
+  for (let i = 0; i < 80; i++) {
+    const { candles } = await api("/klines?market=" + asset + "&interval=1h");
+    if (
+      candles.at(-1)?.close === close &&
+      candles.reduce((a, c) => a + c.volume, 0) === volume
+    )
+      return candles;
+    await wait(100);
+  }
+  assert.fail(
+    "Missing persisted " + asset + " volume " + volume + " at close " + close,
+  );
 }
 async function user() {
   const account = {
@@ -30,15 +46,15 @@ async function user() {
   return token;
 }
 async function quote() {
-  const res = await fetch(
-    "http://127.0.0.1:3000/api/kite?view=cex&format=json",
-  );
+  const res = await fetch(web + "/api/kite?view=cex&format=json");
   const result = await res.json();
   assert.equal(res.status, 200, JSON.stringify(result));
   return JSON.parse(result.output)["CEX:AXIS"];
 }
-export async function verifyExchange() {
-  const ws = new WebSocket("ws://127.0.0.1:8080");
+export async function verifyExchange(ports) {
+  base = "http://127.0.0.1:" + ports.api;
+  web = "http://127.0.0.1:" + ports.web;
+  const ws = new WebSocket("ws://127.0.0.1:" + ports.ws);
   ws.addEventListener("message", (event) => {
     const data = JSON.parse(event.data);
     console.log("WS", data.type, data.data);
@@ -74,16 +90,16 @@ export async function verifyExchange() {
     const event = await broadcast;
     assert.ok(event, "Missing WebSocket event");
     assert.deepEqual(JSON.parse(event[0].data).data, depth);
-    await wait(800);
+
     const sell = await api("/order", { ...order, side: "SELL" }, seller);
     console.log("Sale", sell.message);
-    await wait(1000);
+
     const matched = await quote();
     console.log("Kite after match", matched);
     assert.equal(matched.last_price, 172);
     const trades = await api("/trades");
     const fills = await api("/fills", undefined, buyer);
-    const candles = await api("/klines?market=AXIS&interval=1h");
+    const candles = { candles: await persistedCandles("AXIS", 3, 172) };
     console.log(
       "CEX",
       trades.data.length,
@@ -95,7 +111,7 @@ export async function verifyExchange() {
     assert.ok(fills.data.length && candles.candles.length);
     async function kiteAccount(view, auth) {
       const response = await fetch(
-        "http://127.0.0.1:3000/api/kite?view=cex-" + view + "&format=json",
+        web + "/api/kite?view=cex-" + view + "&format=json",
         {
           headers: { Authorization: "Bearer " + auth },
           signal: AbortSignal.timeout(12000),
@@ -146,14 +162,11 @@ export async function verifyExchange() {
     assert.equal(orders[2].filled_quantity, 1);
     assert.equal((await quote()).buy_quantity, 3);
     assert.equal((await kiteAccount("funds", buyer)).utilised.debits, 3 * 172);
-    const cancel = await fetch(
-      "http://127.0.0.1:4000/order/" + orders[2].order_id,
-      {
-        method: "DELETE",
-        headers: { Authorization: "Bearer " + buyer },
-        signal: AbortSignal.timeout(6500),
-      },
-    );
+    const cancel = await fetch(base + "/order/" + orders[2].order_id, {
+      method: "DELETE",
+      headers: { Authorization: "Bearer " + buyer },
+      signal: AbortSignal.timeout(6500),
+    });
     assert.ok(cancel.ok);
     assert.equal((await quote()).buy_quantity, 0);
     assert.equal((await kiteAccount("funds", buyer)).utilised.debits, 0);
@@ -163,13 +176,171 @@ export async function verifyExchange() {
       records.map((fill) => fill.quantity),
       [3, 2, 1],
     );
-    const history = await api("/klines?market=AXIS&interval=1h");
+    const history = { candles: await persistedCandles("AXIS", 6, 172) };
     assert.equal(
       history.candles.reduce((sum, c) => sum + c.volume, 0),
       6,
     );
     console.log(
       "Partial fills, reserved funds, cancellation and persisted volume agree.",
+    );
+    const sellAt = (price, qty) =>
+      api("/order", { ...order, price, qty, side: "SELL" }, seller);
+    await sellAt(181, 2);
+    await sellAt(182, 3);
+    const sweep = { ...order, price: 182, qty: 5, side: "BUY" };
+    const key = crypto.randomUUID();
+    const replies = await Promise.all(
+      Array.from({ length: 12 }, () => api("/order", sweep, buyer, key)),
+    );
+    const first = replies[0].data;
+    for (const reply of replies) assert.deepEqual(reply.data, first);
+    assert.equal(first.status, "FILLED");
+    assert.equal(first.averagePrice, 181.6);
+    assert.equal(first.total, 908);
+    assert.equal(first.fills.length, 2);
+    const conflicting = await fetch(base + "/order", {
+      method: "POST",
+      headers: {
+        Authorization: "Bearer " + buyer,
+        "Idempotency-Key": key,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ ...sweep, qty: 1 }),
+    });
+    assert.equal(conflicting.status, 409);
+    const statuses = await Promise.all(
+      Array.from({ length: 12 }, (_, i) =>
+        api("/balance", undefined, i % 2 ? buyer : seller),
+      ),
+    );
+    for (const [index, status] of statuses.entries()) {
+      assert.equal(status.data.INR.total, index % 2 ? 8060 : 11940);
+      assert.equal(status.data.INR.locked, 0);
+    }
+    assert.equal(
+      (await api("/order/" + first.orderId, undefined, buyer)).data.qty,
+      5,
+    );
+    assert.deepEqual(
+      (await api("/trades")).data.slice(-2).map((t) => [t.qty, t.price]),
+      [
+        [2, 181],
+        [3, 182],
+      ],
+    );
+    const view = (await api("/fills", undefined, seller)).data.at(-1);
+    assert.equal(view.side, "SELL");
+    assert.equal(view.askedQty, 3);
+    assert.equal(view.role, "MAKER");
+    assert.equal(view.takerId, undefined);
+    const consoleView = (await kiteAccount("fills", seller)).at(-1);
+    assert.equal(consoleView.transaction_type, view.side);
+    assert.equal(consoleView.order_id, view.orderId);
+    assert.equal(
+      (await kiteAccount("orders", buyer)).at(-1).average_price,
+      181.6,
+    );
+    const pending = await sellAt(184.75, 4);
+    const patch = await fetch(base + "/order/" + pending.data.orderId, {
+      method: "PATCH",
+      headers: {
+        Authorization: "Bearer " + seller,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ ...order, side: "SELL", price: 183.25, qty: 3 }),
+    });
+    assert.ok(patch.ok);
+    const market = await api(
+      "/order",
+      { ...order, type: "MARKET", price: 0, qty: 3, side: "BUY" },
+      buyer,
+    );
+    assert.equal(market.data.total, 549.75);
+    assert.equal(
+      (await api("/balance", undefined, buyer)).data.INR.total,
+      7510.25,
+    );
+    assert.equal(
+      (await api("/orders?open=true", undefined, seller)).data.length,
+      0,
+    );
+    assert.equal(
+      (await api("/depth/INR-TATA")).orderbookToSend.lastTradedPrice,
+      0,
+    );
+    await persistedCandles("AXIS", 14, 183.25);
+    console.log(
+      "Concurrent retries, maker views, price levels, replace and decimal settlement agree.",
+    );
+
+    const tata = {
+      ...order,
+      symbol: "INR/TATA",
+      price: 80.15,
+      qty: 7,
+      side: "SELL",
+      displayQty: 2,
+    };
+    const iceberg = await api("/order", tata, seller);
+    const quoteTata = await fetch(web + "/api/kite?view=cex-tata&format=json");
+    const { output } = await quoteTata.json();
+    assert.equal(JSON.parse(output)["CEX:TATA"].sell_quantity, 2);
+    const stop = await api(
+      "/order",
+      {
+        ...order,
+        symbol: "INR/TATA",
+        price: 81,
+        qty: 4,
+        side: "BUY",
+        triggerPrice: 80,
+      },
+      buyer,
+    );
+    assert.equal(
+      (await api("/balance", undefined, buyer)).data.INR.locked,
+      324,
+    );
+    const third = await user();
+    await api(
+      "/order",
+      {
+        ...order,
+        symbol: "INR/TATA",
+        side: "BUY",
+        price: 0,
+        type: "MARKET",
+        qty: 1,
+      },
+      third,
+    );
+    const stopResult = (
+      await api("/order/" + stop.data.orderId, undefined, buyer)
+    ).data;
+    assert.equal(stopResult.status, "FILLED");
+    assert.ok(stopResult.triggeredAt);
+    assert.deepEqual((await api("/balance", undefined, buyer)).data.INR, {
+      total: 7189.65,
+      locked: 0,
+    });
+    assert.equal(
+      (await api("/order/" + iceberg.data.orderId, undefined, seller)).data
+        .filledQty,
+      5,
+    );
+    assert.equal(
+      (await api("/depth/INR-AXIS")).orderbookToSend.lastTradedPrice,
+      183.25,
+    );
+    assert.equal((await api("/depth/INR-TATA")).orderbookToSend.asks[0].qty, 1);
+    assert.equal(
+      (await kiteAccount("orders", buyer)).at(-1).tradingsymbol,
+      "TATA",
+    );
+    await persistedCandles("TATA", 5, 80.15);
+    console.log(
+      "TATA stop-limit, iceberg display, settlement, console and persisted fills agree.",
     );
   } finally {
     ws.close();

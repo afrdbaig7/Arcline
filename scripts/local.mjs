@@ -20,6 +20,9 @@ import { downloadArchive } from "./releases.mjs";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const testing = process.argv[2] === "test";
+const ports = testing
+  ? { web: 13000, api: 14000, ws: 18080, pg: 25432, redis: 26379 }
+  : { web: 3000, api: 4000, ws: 8080, pg: 15432, redis: 16379 };
 const work = testing
   ? mkdtempSync(join(tmpdir(), "cex-test-"))
   : join(root, ".local", "demo");
@@ -99,7 +102,7 @@ function stop() {
 
 function fail(error) {
   if (stopping) return;
-  console.error(error.message);
+  console.error(error);
   process.exitCode = 1;
   stop();
 }
@@ -145,7 +148,7 @@ function secret(file) {
 }
 
 async function main() {
-  await Promise.all([3000, 4000, 8080, 15432, 16379].map(checkFree));
+  await Promise.all(Object.values(ports).map(checkFree));
   mkdirSync(work, { recursive: true, mode: 0o700 });
   if (existsSync(stopFile)) unlinkSync(stopFile);
   run(ctl, ["--version"]);
@@ -179,7 +182,7 @@ async function main() {
     "-l",
     join(work, "postgres.log"),
     "-o",
-    "-p 15432 -h " + host,
+    "-p " + ports.pg + " -h " + host,
     "-w",
     "start",
   ]);
@@ -187,9 +190,12 @@ async function main() {
   process.once("SIGINT", stop);
   process.once("SIGTERM", stop);
   const services = {
-    DATABASE_URL: `postgresql://cex:${password}@${host}:15432/postgres`,
-    REDIS_URL: "redis://" + host + ":16379",
+    DATABASE_URL: `postgresql://cex:${password}@${host}:${ports.pg}/postgres`,
+    REDIS_URL: "redis://" + host + ":" + ports.redis,
     CEX_BIND_HOST: host,
+    HTTP_PORT: String(ports.api),
+    WS_PORT: String(ports.ws),
+    ARCLINE_ENGINE_DIR: work,
     ARCLINE_PRACTICE: testing ? "0" : "1",
     JWT_SECRET: secret("jwt.key"),
     NODE_ENV: "development",
@@ -201,10 +207,10 @@ async function main() {
 
   start(
     redis,
-    ["--bind", host, "--port", "16379", "--loglevel", "warning"],
+    ["--bind", host, "--port", String(ports.redis), "--loglevel", "warning"],
     work,
   );
-  await ready(16379);
+  await ready(ports.redis);
   for (const app of ["engine", "ws", "db-worker", "http"]) {
     start(
       "bun",
@@ -213,23 +219,30 @@ async function main() {
       services,
     );
   }
-  await Promise.all([ready(4000), ready(8080)]);
+  await Promise.all([ready(ports.api), ready(ports.ws)]);
   if (!testing) {
     const { seedPractice } = await import("./practice.mjs");
-    await seedPractice(work, join(pg, "psql"), password);
+    await seedPractice(work, join(pg, "psql"), password, ports);
   }
   start(
     process.execPath,
-    ["node_modules/next/dist/bin/next", "start", "-H", host],
+    [
+      "node_modules/next/dist/bin/next",
+      "start",
+      "-H",
+      host,
+      "-p",
+      String(ports.web),
+    ],
     join(root, "apps/client"),
     {
-      CEX_HTTP_URL: "http://" + host + ":4000",
+      CEX_HTTP_URL: "http://" + host + ":" + ports.api,
     },
   );
-  await ready(3000);
+  await ready(ports.web);
   if (testing) {
     const { verifyExchange } = await import("./verify-exchange.mjs");
-    await verifyExchange();
+    await verifyExchange(ports);
     stop();
     return;
   }
