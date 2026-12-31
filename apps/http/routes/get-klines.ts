@@ -5,7 +5,6 @@ import {
 } from "@repo/common/common";
 import { prisma } from "@repo/db/db";
 import type { Request, Response } from "express";
-import { type UTCTimestamp } from "lightweight-charts";
 
 const INTERVALS = {
   "1m": 60 * 1000,
@@ -18,50 +17,22 @@ export async function generateCandles(
   market: "AXIS" | "TATA",
   interval: keyof typeof INTERVALS,
 ) {
-  const bucketSize = INTERVALS[interval];
-
-  const fills = await prisma.fill.findMany({
-    where: {
-      asset: market,
-    },
-    orderBy: [{ createdAt: "asc" }, { sequence: "asc" }],
-  });
-
-  const candlesMap = new Map<number, Candle>();
-
-  if (fills.length >= 1) {
-    const time = (f: (typeof fills)[number]) =>
-      (f.chartTime ?? f.createdAt).getTime();
-    for (const fill of fills.sort((a, b) => time(a) - time(b))) {
-      const timestamp = time(fill);
-
-      const bucket = Math.floor(timestamp / bucketSize) * bucketSize;
-
-      if (!candlesMap.has(bucket)) {
-        candlesMap.set(bucket, {
-          timestamp: (bucket / 1000) as UTCTimestamp,
-          open: Number(fill.price),
-          high: Number(fill.price),
-          low: Number(fill.price),
-          close: Number(fill.price),
-          volume: fill.filledQty,
-        });
-
-        continue;
-      }
-
-      const candle = candlesMap.get(bucket);
-
-      candle!.high = Math.max(candle!.high, Number(fill.price));
-      candle!.low = Math.min(candle!.low, Number(fill.price));
-      candle!.close = Number(fill.price);
-      candle!.volume += fill.filledQty;
-    }
-
-    return Array.from(candlesMap.values());
-  }
-
-  return [];
+  const seconds = INTERVALS[interval] / 1000;
+  // Aggregate at the database, retaining the same epoch-aligned week boundary
+  // and stable tie-breaking used for multiple fills at one timestamp.
+  return prisma.$queryRaw<Candle[]>`
+    WITH trades AS (
+      SELECT "price", "filledQty", "sequence", "createdAt",
+             COALESCE("chartTime","createdAt") AS at_time
+      FROM "Fill" WHERE "asset" = ${market}::"orderMarket"
+    )
+    SELECT (floor(extract(epoch FROM at_time) / ${seconds}::integer) * ${seconds}::integer)::float8 AS "timestamp",
+           (array_agg("price" ORDER BY at_time, "createdAt", "sequence"))[1]::float8 AS "open",
+           max("price")::float8 AS high, min("price")::float8 AS low,
+           (array_agg("price" ORDER BY at_time DESC, "createdAt" DESC, "sequence" DESC))[1]::float8 AS "close",
+           sum("filledQty")::float8 AS volume
+    FROM trades GROUP BY 1 ORDER BY 1
+  `;
 }
 
 export async function getKlines(req: Request, res: Response) {
