@@ -1,13 +1,14 @@
 services:
 
   http:
-    image: amitesh252/cex-http:latest
+    image: ${IMAGE_NAMESPACE:?set IMAGE_NAMESPACE}/cex-http:latest
     ports:
       - 3005:4000
     environment:
       - DATABASE_URL=${DATABASE_URL}
       - JWT_SECRET=${JWT_SECRET}
       - REDIS_URL=${REDIS_URL}
+      - WEB_ORIGINS=${WEB_ORIGINS:?set WEB_ORIGINS}
     restart: on-failure
 
   redis:
@@ -19,7 +20,7 @@ services:
     command: redis-server --appendonly yes
 
   ws:
-    image: amitesh252/cex-ws:latest
+    image: ${IMAGE_NAMESPACE:?set IMAGE_NAMESPACE}/cex-ws:latest
     ports:
       - 3006:8080
     environment:
@@ -29,7 +30,9 @@ services:
     restart: on-failure
 
   engine:
-    image: amitesh252/cex-engine:latest
+    volumes:
+      - engine_data:/usr/src/app/apps/engine/.local/engine
+    image: ${IMAGE_NAMESPACE:?set IMAGE_NAMESPACE}/cex-engine:latest
     environment:
       - DATABASE_URL=${DATABASE_URL}
       - JWT_SECRET=${JWT_SECRET}
@@ -37,7 +40,7 @@ services:
     restart: on-failure
 
   db_worker:
-    image: amitesh252/cex-db-worker:latest
+    image: ${IMAGE_NAMESPACE:?set IMAGE_NAMESPACE}/cex-db-worker:latest
     environment:
       - DATABASE_URL=${DATABASE_URL}
       - JWT_SECRET=${JWT_SECRET}
@@ -45,4 +48,5 @@ services:
     restart: on-failure
 
 volumes:
+  engine_data:
   redis_data:

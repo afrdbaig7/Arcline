@@ -3,8 +3,8 @@
 # (or the VM_APP_DIR variable). The frontend is not part of this stack.
 #
 # No host ports: the shared Caddy stack (~/caddy) owns 80/443 and proxies
-#   https://cex-http.amitesh.work → cex-http:4000
-#   wss://cex-ws.amitesh.work     → cex-ws:8080
+#   https://api.example.com → cex-http:4000
+#   wss://ws.example.com     → cex-ws:8080
 # over the external "proxy" network. Start ~/caddy first: it creates that network.
 # Redis stays private to this stack (no host port). Postgres is managed (Neon): see .env.
 #
@@ -19,6 +19,7 @@ x-backend: &backend
     DATABASE_URL: ${DATABASE_URL:?set in .env}
     JWT_SECRET: ${JWT_SECRET:?set in .env}
     REDIS_URL: redis://redis:6379
+    WEB_ORIGINS: ${WEB_ORIGINS:?set WEB_ORIGINS}
   depends_on:
     redis:
       condition: service_healthy
@@ -44,7 +45,7 @@ services:
 
   http:
     <<: *backend
-    image: amitesh252/cex-http:${CEX_IMAGE_TAG:-latest}
+    image: ${IMAGE_NAMESPACE:?set IMAGE_NAMESPACE}/cex-http:${CEX_IMAGE_TAG:-latest}
     expose: ["4000"]
     networks:
       default:
@@ -53,7 +54,7 @@ services:
 
   ws:
     <<: *backend
-    image: amitesh252/cex-ws:${CEX_IMAGE_TAG:-latest}
+    image: ${IMAGE_NAMESPACE:?set IMAGE_NAMESPACE}/cex-ws:${CEX_IMAGE_TAG:-latest}
     expose: ["8080"]
     networks:
       default:
@@ -61,12 +62,14 @@ services:
         aliases: [cex-ws]
 
   engine:
+    volumes:
+      - engine_data:/usr/src/app/apps/engine/.local/engine
     <<: *backend
-    image: amitesh252/cex-engine:${CEX_IMAGE_TAG:-latest}
+    image: ${IMAGE_NAMESPACE:?set IMAGE_NAMESPACE}/cex-engine:${CEX_IMAGE_TAG:-latest}
 
   db_worker:
     <<: *backend
-    image: amitesh252/cex-db-worker:${CEX_IMAGE_TAG:-latest}
+    image: ${IMAGE_NAMESPACE:?set IMAGE_NAMESPACE}/cex-db-worker:${CEX_IMAGE_TAG:-latest}
 
 networks:
   proxy:
@@ -74,4 +77,5 @@ networks:
     name: proxy
 
 volumes:
+  engine_data:
   redis_data:

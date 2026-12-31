@@ -1,7 +1,7 @@
 # CI/CD (backend only): build & push the cex http, ws, engine and db-worker images to Docker Hub → pull and restart them on the VM.
 #
 # Required repository secrets (Settings → Secrets and variables → Actions):
-#   DOCKER_USERNAME      Docker Hub user (amitesh252)
+#   DOCKER_USERNAME      Docker Hub user
 #   DOCKER_PASSWORD      Docker Hub access token with Read & Write
 #   SSH_HOST             VM IP or hostname
 #   SSH_USERNAME         SSH user on the VM (e.g. ubuntu)
@@ -11,22 +11,10 @@
 # Optional:
 #   SSH_KNOWN_HOSTS (secret)  output of `ssh-keyscan <vm>`; without it the host key is fetched at deploy time
 #   VM_APP_DIR (variable)     folder with deploy/docker-compose.yml + .env on the VM (default: ~/cex)
-#   HTTP_URL (variable)       public backend URL checked after deploying (default: https://cex-http.amitesh.work)
+#   HTTP_URL (variable)       public backend URL checked after deploying
 name: deploy-cex-backend
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - "apps/http/**"
-      - "apps/ws/**"
-      - "apps/engine/**"
-      - "apps/db-worker/**"
-      - "packages/**"
-      - "ops/**"
-      - "package.json"
-      - "bun.lock"
-      - ".github/workflows/deploy.yml"
   workflow_dispatch:
 
 concurrency:
@@ -34,10 +22,11 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  IMAGE_NAMESPACE: amitesh252
+  IMAGE_NAMESPACE: ${{ vars.IMAGE_NAMESPACE }}
 
 jobs:
   build-push:
+    if: vars.IMAGE_NAMESPACE != '' && vars.HTTP_URL != ''
     runs-on: ubuntu-latest
     outputs:
       tag: ${{ steps.tag.outputs.tag }}
@@ -162,12 +151,12 @@ jobs:
 
       - name: Health check
         env:
-          HTTP_URL: ${{ vars.HTTP_URL || 'https://cex-http.amitesh.work' }}
+          HTTP_URL: ${{ vars.HTTP_URL }}
         run: |
           # Caddy answers 5xx (502/504) when the container is down.
           for _ in $(seq 1 20); do
             code=$(curl -sS --connect-timeout 10 --max-time 20 -o /dev/null -w '%{http_code}' "$HTTP_URL/" || true)
-            if [ "$code" -ge 100 ] && [ "$code" -lt 500 ]; then echo "up: $HTTP_URL ($code)"; exit 0; fi
+            if [ "$code" = 200 ]; then echo "up: $HTTP_URL ($code)"; exit 0; fi
             sleep 6
           done
           echo "Backend did not respond at $HTTP_URL (last status: $code)" >&2
