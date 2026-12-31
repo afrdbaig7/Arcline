@@ -4,7 +4,7 @@
 
 I wanted a place to try a trade and see exactly what happens on the other side of the order book. Arcline lets you start with virtual funds, place a limit order, and follow the fill from the chart to your account. Open Arc Console to inspect the same market from a terminal.
 
-[Quick start](#start-locally) · [Trading desk](apps/client/README.md) · [Architecture](#architecture)
+[Quick start](#start-locally) · [Trading desk](apps/client/README.md) · [Performance](#performance) · [Architecture](#architecture)
 
 ![Arcline](apps/client/public/arcline-bull.png)
 
@@ -77,11 +77,19 @@ For API clients, reuse the same `Idempotency-Key` header and request body after 
 
 Run `bun run lint`, `bun run typecheck`, `bun run test`, `bun run build` and `bun run test:exchange`. [GitHub Actions](.github/workflows/ci.yml) runs these checks on pull requests and pushes to main. The temporary stack uses ports 13000, 14000, 18080, 25432 and 26379 and removes its own test data on exit.
 
-PostgreSQL stores the append-only journal, double-entry ledger, orders, fills and retry receipts. The engine confirms each write after the transaction commits. On startup it replays accepted commands, restores price-time priority and checks the resulting balances and orders. Redis delivers requests and live updates. The database worker runs independent reconciliation every minute.
+PostgreSQL stores the append-only journal, double-entry ledger, orders, fills and retry receipts. The engine calls `arcline_commit` to persist a command and its effects together, then confirms the write after the transaction commits. On startup it replays accepted commands, restores price-time priority and checks the resulting balances and orders. Redis delivers requests and live updates. The database worker runs independent reconciliation every minute.
 
 With the demo running, use `bun run replay --local` to rebuild the book in memory or `bun run reconcile --local` to compare it with the stored orders and fills. Both commands are read-only. The exchange test also interrupts the engine, PostgreSQL and Redis on a disposable cluster. See [recovery and reconciliation](docs/recovery.md) for upgrade instructions, expected test results and limitations.
 
 Use a single matching process. Keep PostgreSQL backups. Full replay time grows with history. Arcline is for paper trading only.
+
+## Performance
+
+On a local Windows machine with eight requests in flight, the exchange confirmed **460.6 orders/s** compared with 128.5 before the changes. The p95 response time fell from 81.83 ms to 22.50 ms. With one request in flight, throughput rose from 64.0 to 69.2 orders/s. Both runs reconciled 1,376 orders, 688 fills and 2,758 ledger transfers.
+
+Run `bun run bench:report --recorded` and open `.local/bench/report.html` to compare throughput and latency or export the trials. The [benchmark guide](docs/performance.md) includes the [recorded results](docs/benchmarks/), workloads, hardware and limits of these short local measurements.
+
+To measure your own checkout, run `bun run bench`, `bun run bench:exchange` and `bun run bench:report` in order. The exchange benchmark uses the same disposable services and ports as the integration test.
 
 ## Tech Stack
 

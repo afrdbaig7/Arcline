@@ -44,6 +44,10 @@ Send a unique `Idempotency-Key` of 1–128 characters on each new order, replace
 
 ## Upgrading and operating
 
+For an existing Phase 2 database, stop the old writer and back up PostgreSQL. Apply the [Phase 3 migration](../packages/db/prisma/migrations/20261230000400_exchange_fast_path/migration.sql) before starting the new engine. The local launcher runs migrations automatically. For a separate database, run `bunx prisma migrate deploy` from `packages/db` with the correct `DATABASE_URL`. This installs `arcline_commit` and a candle query index. Restart one engine and run reconciliation to confirm the existing journal replays cleanly.
+
+### Upgrading from Phase 1
+
 1. Stop all Phase 1 writers and allow their worker to finish. Keep a backup of the database and matching engine directory together. Apply the committed migrations with `bunx prisma migrate deploy` from `packages/db` or use the local launcher.
 2. Keep the matching Phase 1 `spot-v1.json` in `ARCLINE_ENGINE_DIR` for the first start. The local launcher supplies its demo directory. Earlier split snapshot files are also supported. The importer checks saved orders, fills and holds before committing the opening record. Cash movements before this point are represented by opening balances. An incomplete old snapshot cannot reconstruct missing pre-upgrade activity.
 3. Subsequent starts replay PostgreSQL and ignore local snapshots. Keep one engine process per database and Redis command stream. Back up PostgreSQL regularly. A lost database needs a database backup.
