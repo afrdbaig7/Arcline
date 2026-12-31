@@ -1,3 +1,4 @@
+import { OrderBook, StopBook } from "./book";
 import { reservation, settlement, type Transfer } from "./ledger";
 import type {
   Balance,
@@ -65,35 +66,12 @@ export function paise(price: number) {
 const left = (o: Order) => o.qty - o.filledQty;
 const active = (o: Order) =>
   o.status === "OPEN" || o.status === "PARTIAL_FILLED";
-const opposite = (side: Order["side"]) => (side === "BUY" ? "SELL" : "BUY");
-function visible(o: Order) {
-  return o.displayQty
-    ? Math.min(left(o), o.displayQty - (o.filledQty % o.displayQty))
-    : left(o);
+function append<T>(index: Map<string, T[]>, key: string, value: T) {
+  const list = index.get(key);
+  if (list) list.push(value);
+  else index.set(key, [value]);
 }
-// Plan replenishments on a temporary queue. Each new clip joins the back
-// of its price level, before any liquidity at a worse price.
-function* makerSlices(orders: Order[]) {
-  let i = 0;
-  while (i < orders.length) {
-    const price = orders[i]!.price;
-    const queue: { maker: Order; units: number; remaining: number }[] = [];
-    while (i < orders.length && orders[i]!.price === price) {
-      const maker = orders[i++]!;
-      queue.push({ maker, units: visible(maker), remaining: left(maker) });
-    }
-    for (const slice of queue) {
-      yield slice;
-      const { maker, units, remaining } = slice;
-      if (remaining > units)
-        queue.push({
-          maker,
-          units: Math.min(maker.displayQty!, remaining - units),
-          remaining: remaining - units,
-        });
-    }
-  }
-}
+const waiting = (o: Order) => o.triggerPrice !== undefined && !o.triggeredAt;
 function triggered(order: Order, price: number) {
   return (
     price > 0 &&
@@ -122,12 +100,11 @@ export class SpotEngine {
   private readonly value = new Map<string, number>();
   private readonly wallets = new Map<string, Wallet>();
   private readonly retries = new Map<string, Retry>();
-  // FIFO within each price is Map insertion order. Replacements join the tail.
-  private readonly resting: Record<Asset, Map<string, Order>> = {
-    AXIS: new Map(),
-    TATA: new Map(),
-  };
-  private readonly stops = new Map<string, Order>();
+  private readonly books = { AXIS: new OrderBook(), TATA: new OrderBook() };
+  private readonly stops = { AXIS: new StopBook(), TATA: new StopBook() };
+  private readonly orderIdsByUser = new Map<string, string[]>();
+  private readonly fillsByUser = new Map<string, Fill[]>();
+  private readonly fillsByAsset: Record<Asset, Fill[]> = { AXIS: [], TATA: [] };
   private readonly last = { AXIS: 0, TATA: 0 };
   constructor(private readonly options: Options = {}) {
     const snap = options.snapshot && structuredClone(options.snapshot);
@@ -139,16 +116,15 @@ export class SpotEngine {
       wallet.TATA.total = balances.TATA?.total ?? 1000;
     }
     for (const order of snap.orders) {
-      this.all.set(order.id, order);
-      if (active(order) && order.triggerPrice && !order.triggeredAt)
-        this.stops.set(order.id, order);
+      this.trackOrder(order);
+      if (active(order) && waiting(order)) this.stops[order.market].add(order);
     }
     for (const id of snap.restingIds ?? this.all.keys()) {
       const o = this.all.get(id)!;
-      if (active(o) && !this.stops.has(id)) this.resting[o.market].set(id, o);
+      if (active(o) && !waiting(o)) this.books[o.market].add(o);
     }
     for (const f of snap.fills) {
-      this.executions.push(f);
+      this.trackFill(f);
       this.last[f.asset] = f.price;
       for (const id of [f.makerOrderId, f.takerOrderId])
         this.value.set(
@@ -160,6 +136,18 @@ export class SpotEngine {
     for (const [key, entry] of snap.retries ?? []) this.retries.set(key, entry);
     for (const o of this.all.values())
       if (active(o)) this.reserve(o, left(o), false);
+  }
+  private trackOrder(order: Order) {
+    // Activating a stop replaces the object while preserving its original slot.
+    if (!this.all.has(order.id))
+      append(this.orderIdsByUser, order.userId, order.id);
+    this.all.set(order.id, order);
+  }
+  private trackFill(fill: Fill) {
+    this.executions.push(fill);
+    this.fillsByAsset[fill.asset].push(fill);
+    append(this.fillsByUser, fill.makerId, fill);
+    append(this.fillsByUser, fill.takerId, fill);
   }
   hasWallet(user: string) {
     return this.wallets.has(user);
@@ -190,7 +178,7 @@ export class SpotEngine {
   }
   snapshot(): Snapshot {
     return {
-      restingIds: [...this.resting.AXIS.keys(), ...this.resting.TATA.keys()],
+      restingIds: [...this.books.AXIS.ids, ...this.books.TATA.ids],
       orders: [...this.all.values()].map((o) => ({ ...o })),
       fills: [...this.executions],
       balances: Object.fromEntries(
@@ -201,9 +189,12 @@ export class SpotEngine {
     };
   }
   orders(user: string, open = false) {
-    return [...this.all.values()].filter(
-      (o) => o.userId === user && (!open || active(o)),
-    );
+    const orders: Order[] = [];
+    for (const id of this.orderIdsByUser.get(user) ?? []) {
+      const o = this.all.get(id)!;
+      if (!open || active(o)) orders.push(o);
+    }
+    return orders;
   }
   order(user: string, id: string) {
     const o = this.all.get(id);
@@ -211,48 +202,28 @@ export class SpotEngine {
     return o;
   }
   fills(user: string) {
-    return this.executions
-      .filter((f) => f.makerId === user || f.takerId === user)
-      .map((f) =>
-        view(
-          f,
-          this.order(
-            user,
-            f.takerId === user ? f.takerOrderId : f.makerOrderId,
-          ),
-        ),
-      );
+    return (this.fillsByUser.get(user) ?? []).map((f) =>
+      view(
+        f,
+        this.order(user, f.takerId === user ? f.takerOrderId : f.makerOrderId),
+      ),
+    );
   }
-  trades(asset: Asset): Trade[] {
-    return this.executions
-      .filter((f) => f.asset === asset)
-      .map(({ id, price, createdAt, side, asset, filledQty }) => ({
+  trades(asset: Asset, limit?: number): Trade[] {
+    const trades = this.fillsByAsset[asset];
+    return (limit === undefined ? trades : trades.slice(-limit)).map(
+      ({ id, price, createdAt, side, asset, filledQty }) => ({
         id,
         price,
         createdAt,
         side,
         asset,
         qty: filledQty,
-      }));
+      }),
+    );
   }
   depth(asset: Asset): ClientOrderBook {
-    const totals = {
-      BUY: new Map<number, number>(),
-      SELL: new Map<number, number>(),
-    };
-    for (const o of this.resting[asset].values()) {
-      const side = totals[o.side];
-      side.set(o.price, (side.get(o.price) ?? 0) + visible(o));
-    }
-    const levels = (side: Map<number, number>) =>
-      [...side]
-        .sort(([a], [b]) => a - b)
-        .map(([price, qty]) => ({ price, qty }));
-    return {
-      bids: levels(totals.BUY),
-      asks: levels(totals.SELL),
-      lastTradedPrice: this.last[asset],
-    };
+    return this.books[asset].depth(this.last[asset]);
   }
   private reserve(order: Order, qty: number, record = true) {
     const w = this.wallet(order.userId);
@@ -262,8 +233,8 @@ export class SpotEngine {
   }
   private remove(order: Order, at: Date) {
     this.reserve(order, -left(order));
-    this.stops.delete(order.id);
-    this.resting[order.market].delete(order.id);
+    if (waiting(order)) this.stops[order.market].remove(order);
+    else this.books[order.market].remove(order);
     order.status = "CANCELLED";
     order.updatedAt = at;
   }
@@ -320,10 +291,7 @@ export class SpotEngine {
   private activateStops(fills: AccountFill[]) {
     const trades = [...fills];
     for (const trade of trades) {
-      if (!this.stops.size) break;
-      for (const o of this.stops.values()) {
-        if (o.market !== trade.asset || !triggered(o, trade.price)) continue;
-        this.stops.delete(o.id);
+      for (const { order: o } of this.stops[trade.asset].take(trade.price)) {
         this.reserve(o, -left(o));
         try {
           const result = this.place(
@@ -449,8 +417,8 @@ export class SpotEngine {
           (buy ? exact(amount * input.qty) : input.qty),
         "Insufficient available balance",
       );
-      this.all.set(orderId, stop);
-      this.stops.set(orderId, stop);
+      this.trackOrder(stop);
+      this.stops[market].add(stop);
       this.reserve(stop, stop.qty);
       this.options.publish?.({
         type: "create_order_fills_position",
@@ -479,16 +447,17 @@ export class SpotEngine {
       );
 
     // Price priority followed by stable FIFO. Plan every match before touching a reservation.
-    const makers = [...this.resting[market].values()]
-      .filter((o) => o.side === opposite(side))
-      .sort((a, b) => (buy ? a.price - b.price : b.price - a.price));
+    const makers = this.books[market].makers(
+      buy,
+      limit ? input.price : undefined,
+    );
     const plan: { maker: Order; qty: number; cost: number }[] = [];
     let filled = 0,
       spent = 0;
     const makerValues = new Map<string, number>();
-    for (const { maker, units } of makerSlices(makers)) {
+    for (const { maker, units } of makers) {
       const price = paise(maker.price);
-      if (limit && (buy ? price > amount : price < amount)) break;
+
       const wanted = byCash
         ? buy
           ? Math.floor((amount - spent) / price)
@@ -508,6 +477,7 @@ export class SpotEngine {
       spent = exact(spent + cost);
       filled += qty;
       plan.push({ maker, qty, cost });
+      if (byCash ? spent >= amount : filled === input.qty) break;
     }
     // Cash buys spend up to a cap. Cash sells target at least the requested proceeds.
     const qty = byCash ? filled : input.qty;
@@ -571,7 +541,7 @@ export class SpotEngine {
       createdAt: at,
     }));
     if (old) this.remove(old, at);
-    this.all.set(order.id, order);
+    this.trackOrder(order);
     for (const [index, { maker, qty: units, cost }] of plan.entries()) {
       this.reserve(maker, -units);
       if (this.options.transfer)
@@ -579,18 +549,14 @@ export class SpotEngine {
           this.options.transfer(leg);
       this.settle(maker, units, cost, at);
       this.settle(order, units, cost, at);
-      if (!left(maker)) this.resting[market].delete(maker.id);
-      else if (maker.displayQty && maker.filledQty % maker.displayQty === 0) {
-        this.resting[market].delete(maker.id);
-        this.resting[market].set(maker.id, maker);
-      }
+      this.books[market].filled(maker, units);
       this.last[market] = maker.price;
     }
     if (rest) {
-      this.resting[market].set(order.id, order);
+      this.books[market].add(order);
       this.reserve(order, rest);
     } else if (left(order)) order.status = "CANCELLED";
-    for (const fill of fills) this.executions.push(fill);
+    for (const fill of fills) this.trackFill(fill);
     const receipt = {
       orderId,
       status: order.status,
