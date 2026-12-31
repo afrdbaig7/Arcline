@@ -1,5 +1,9 @@
 import { prisma, type Prisma } from "@repo/db/db";
-import type { EngineResponse, RedisQueueData } from "@repo/common/common";
+import type {
+  EngineResponse,
+  RedisQueueData,
+  OrderBookKey,
+} from "@repo/common/common";
 import { restore } from "./engine-store";
 import { SpotEngine, type Snapshot } from "./spot";
 import { execute } from "./lib";
@@ -32,23 +36,6 @@ async function post(tx: Tx, sequence: bigint, transfers: Transfer[]) {
       })),
     });
 }
-async function project(tx: Tx, { orders, fills }: Effects) {
-  for (const order of orders) {
-    const { averagePrice: _, ...row } = order;
-    await tx.order.upsert({
-      where: { id: order.id },
-      create: row,
-      update: {
-        filledQty: order.filledQty,
-        status: order.status,
-        updatedAt: order.updatedAt,
-        triggeredAt: order.triggeredAt,
-      },
-    });
-  }
-  if (fills.length) await tx.fill.createMany({ data: fills });
-}
-
 async function checkProjections(tx: Tx, snapshot: Snapshot, legacy?: Snapshot) {
   const orders = await tx.order.findMany();
   const fills = await tx.fill.findMany({ orderBy: { sequence: "asc" } });
@@ -247,43 +234,11 @@ export function report(state: Runtime) {
   };
 }
 
-async function commit(entry: Entry) {
-  const {
-    sequence,
-    recordedAt,
-    userId,
-    requestKey,
-    command,
-    receipt,
-    effects,
-    transfers,
-  } = entry;
-  await prisma.$transaction(
-    async (tx) => {
-      // Compare-and-swap fences a stale writer. All effects, including stop cascades,
-      // become visible together or roll back together.
-      const updated = await tx.exchangeHead.updateMany({
-        where: { id: 1, sequence: sequence - 1n },
-        data: { sequence },
-      });
-      if (updated.count !== 1) throw new Error("Stale journal cursor");
-      await tx.exchangeEvent.create({
-        data: {
-          sequence,
-          version,
-          recordedAt,
-          userId,
-          requestKey,
-          command: json(command),
-          receipt: json(receipt),
-          effects: json(effects),
-        },
-      });
-      await post(tx, sequence, transfers);
-      await project(tx, effects);
-    },
-    { timeout: 15000 },
-  );
+// The database function fences stale writers and persists all effects in
+// one statement. A query error discards the speculative runtime in handle().
+async function commit({ sequence, ...entry }: Entry) {
+  const payload = JSON.stringify({ version, ...entry });
+  await prisma.$queryRaw`SELECT arcline_commit(${sequence}::bigint, ${payload}::jsonb)`;
 }
 
 export class Exchange {
@@ -310,6 +265,7 @@ export class Exchange {
       const { clientId } = cmd;
       if (
         (cmd.type === "get_user_balance" ||
+          cmd.type === "get_account" ||
           cmd.type === "create_order" ||
           cmd.type === "add_user_balance") &&
         !state.engine.hasWallet(cmd.data.userId)
@@ -351,11 +307,8 @@ export class Exchange {
       throw error;
     }
   }
-  depth() {
+  depth(market: OrderBookKey) {
     if (!this.state) throw new Error("Exchange unavailable");
-    return {
-      AXIS: this.state.engine.depth("AXIS"),
-      TATA: this.state.engine.depth("TATA"),
-    };
+    return this.state.engine.depth(market);
   }
 }
