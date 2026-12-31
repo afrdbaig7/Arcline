@@ -1,53 +1,23 @@
-import { WebSocketServer, WebSocket } from "ws";
-import { redisManager } from "@repo/redis/redis";
-import {
-  COMMON_STREAM_CONFIGS,
-  type RedisDbQueueData,
-} from "@repo/common/common";
+import { WebSocketServer } from "ws";
+import { subscribe } from "@repo/redis/redis";
 import { wsUserManager } from "./wsUserManager";
 
-async function main() {
-  for (;;) {
-    const res = await redisManager.getFromStream(
-      COMMON_STREAM_CONFIGS.group_name,
-      COMMON_STREAM_CONFIGS.consumer_grp,
-      COMMON_STREAM_CONFIGS.stream,
-    );
-
-    if (!res) continue;
-
-    const parsedResponse = JSON.parse(
-      res.messages[0]!.message.data ?? "{}",
-    ) as RedisDbQueueData;
-
-    if (parsedResponse.type === "order_book") {
-      redisManager.publishData2("AXIS", parsedResponse);
-    }
-  }
-}
-
-await redisManager.subscribe("AXIS", (message) => {
-  if (message.type === "order_book") {
-    wsUserManager.broadcastOrderBook(message.data.orderBook);
-  }
-});
-
+await subscribe("arcline:depth", (message) =>
+  wsUserManager.broadcastOrderBook(JSON.parse(message)),
+);
 const wss = new WebSocketServer({
-  port: 8080,
+  port: Number(process.env.WS_PORT ?? 8080),
   host: process.env.CEX_BIND_HOST,
 });
-
-wss.on("connection", (ws: WebSocket) => {
+wss.on("connection", (ws) => {
   ws.on("close", () => wsUserManager.remove(ws));
-
   ws.on("message", (data) => {
     try {
-      if (JSON.parse(data.toString())?.type === "SUBSCRIBE")
-        wsUserManager.add(ws);
+      const { type, payload } = JSON.parse(data.toString());
+      if (type === "SUBSCRIBE")
+        wsUserManager.add(ws, payload?.symbol ?? "INR-AXIS");
     } catch {
       ws.close(1007, "Invalid JSON");
     }
   });
 });
-
-main();
