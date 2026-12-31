@@ -1,4 +1,6 @@
+import { createRequire } from "node:module";
 // Run a private CEX demo on this computer. Never connect to an existing database.
+import { once } from "node:events";
 import { spawn, spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import {
@@ -88,9 +90,10 @@ function start(cmd, args, cwd, env) {
   children.add(child);
   child.once("error", fail);
   child.once("exit", (code) => {
-    children.delete(child);
+    if (!children.delete(child)) return;
     if (!stopping) fail(new Error(`${cmd} stopped (${code})`));
   });
+  return child;
 }
 
 function stop() {
@@ -176,17 +179,20 @@ async function main() {
       "UTF8",
     ]);
   }
-  run(ctl, [
-    "-D",
-    pgData,
-    "-l",
-    join(work, "postgres.log"),
-    "-o",
-    "-p " + ports.pg + " -h " + host,
-    "-w",
-    "start",
-  ]);
-  pgStarted = true;
+  const startPostgres = () => {
+    run(ctl, [
+      "-D",
+      pgData,
+      "-l",
+      join(work, "postgres.log"),
+      "-o",
+      "-p " + ports.pg + " -h " + host,
+      "-w",
+      "start",
+    ]);
+    pgStarted = true;
+  };
+  startPostgres();
   process.once("SIGINT", stop);
   process.once("SIGTERM", stop);
   const services = {
@@ -205,20 +211,31 @@ async function main() {
     env: { ...process.env, DATABASE_URL: services.DATABASE_URL },
   });
 
-  start(
-    redis,
-    ["--bind", host, "--port", String(ports.redis), "--loglevel", "warning"],
-    work,
-  );
+  const startRedis = () =>
+    start(
+      redis,
+      [
+        "--bind",
+        host,
+        "--port",
+        String(ports.redis),
+        "--loglevel",
+        "warning",
+        ...(testing ? ["--save", "", "--appendonly", "no"] : []),
+      ],
+      work,
+    );
+  let cache = startRedis();
   await ready(ports.redis);
-  for (const app of ["engine", "ws", "db-worker", "http"]) {
+  const startApp = (app) =>
     start(
       "bun",
       ["run", join(root, "apps", app, app === "http" ? "bin.ts" : "index.ts")],
       work,
       services,
     );
-  }
+  let engine = startApp("engine");
+  for (const app of ["ws", "db-worker", "http"]) startApp(app);
   await Promise.all([ready(ports.api), ready(ports.ws)]);
   if (!testing) {
     const { seedPractice } = await import("./practice.mjs");
@@ -242,7 +259,101 @@ async function main() {
   await ready(ports.web);
   if (testing) {
     const { verifyExchange } = await import("./verify-exchange.mjs");
-    await verifyExchange(ports);
+    // All process handles below belong to this disposable test cluster.
+    const crash = async (child) => {
+      const exited = once(child, "exit");
+      children.delete(child);
+      if (!child.kill("SIGKILL"))
+        throw new Error("Failed to interrupt test service");
+      await exited;
+    };
+    const capture = (binary, args, env = {}) =>
+      spawnSync(binary, args, {
+        cwd: root,
+        env: { ...process.env, ...services, ...env },
+        encoding: "utf8",
+        windowsHide: true,
+        timeout: 30000,
+      });
+    const controls = {
+      async redeliver(command) {
+        await crash(engine);
+        // Model the Redis pending list after a database commit but before XACK.
+        const { createClient } = createRequire(
+          join(root, "packages/redis/package.json"),
+        )("redis");
+        const client = createClient({ url: services.REDIS_URL });
+        await client.connect();
+        try {
+          const stream = "order-engine-stream";
+          const id = await client.xAdd(stream, "*", {
+            data: JSON.stringify(command),
+          });
+          const batch = await client.xReadGroup(
+            "order-engine-group",
+            "primary",
+            { key: stream, id: ">" },
+            { COUNT: 1 },
+          );
+          if (batch?.[0].messages[0].id !== id)
+            throw new Error("Test command was not pending");
+        } finally {
+          client.destroy();
+        }
+        engine = startApp("engine");
+      },
+      async restartEngine() {
+        await crash(engine);
+        engine = startApp("engine");
+      },
+      async stopRedis() {
+        await crash(cache);
+      },
+      async restartRedis() {
+        cache = startRedis();
+        await ready(ports.redis);
+      },
+      stopDatabase() {
+        run(ctl, ["-D", pgData, "-m", "immediate", "-w", "stop"]);
+        pgStarted = false;
+      },
+      startDatabase: startPostgres,
+      audit: (replay = false) =>
+        capture("bun", [
+          "apps/engine/audit.ts",
+          ...(replay ? ["--replay"] : []),
+        ]),
+      sql(query, expectFailure = false) {
+        const r = capture(
+          join(pg, "psql"),
+          [
+            "-X",
+            "-qAt",
+            "-v",
+            "ON_ERROR_STOP=1",
+            "-h",
+            host,
+            "-p",
+            String(ports.pg),
+            "-U",
+            "cex",
+            "-d",
+            "postgres",
+            "-c",
+            query,
+          ],
+          { PGPASSWORD: password },
+        );
+        if (!expectFailure && r.status !== 0) throw new Error(r.stderr);
+        if (
+          expectFailure &&
+          (r.status === 0 || !r.stderr.includes("append-only"))
+        )
+          throw new Error("Append-only protection failed: " + r.stderr);
+        return r.stdout.trim();
+      },
+    };
+    await verifyExchange(ports, controls);
     stop();
     return;
   }

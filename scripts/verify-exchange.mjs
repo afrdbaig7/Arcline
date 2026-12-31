@@ -51,7 +51,7 @@ async function quote() {
   assert.equal(res.status, 200, JSON.stringify(result));
   return JSON.parse(result.output)["CEX:AXIS"];
 }
-export async function verifyExchange(ports) {
+export async function verifyExchange(ports, controls) {
   base = "http://127.0.0.1:" + ports.api;
   web = "http://127.0.0.1:" + ports.web;
   const ws = new WebSocket("ws://127.0.0.1:" + ports.ws);
@@ -342,6 +342,20 @@ export async function verifyExchange(ports) {
     console.log(
       "TATA stop-limit, iceberg display, settlement, console and persisted fills agree.",
     );
+    if (controls) {
+      const { verifyRecovery } = await import("./verify-recovery.mjs");
+      await verifyRecovery({
+        controls,
+        base,
+        api,
+        buyer,
+        seller,
+        order,
+        sweep,
+        key,
+        first,
+      });
+    }
   } finally {
     ws.close();
   }
