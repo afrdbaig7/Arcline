@@ -1,5 +1,6 @@
 "use client";
 
+import Ledger from "./ledger";
 import { useState } from "react";
 import { RefreshCw } from "lucide-react";
 import type { AccountFill, Order } from "@repo/common/common";
@@ -21,7 +22,7 @@ type ActivityProps = {
   refresh: () => void;
 };
 
-const tabs = ["Balances", "Orders", "Fills"] as const;
+const tabs = ["Balances", "Orders", "Fills", "Ledger"] as const;
 
 function when(time: Date) {
   return new Date(time).toLocaleString("en-IN", {
@@ -42,6 +43,7 @@ export default function Activity({
   refresh,
 }: ActivityProps) {
   const [tab, setTab] = useState<(typeof tabs)[number]>("Balances");
+  const [revision, bump] = useState(0);
   const orders = balance.orders.filter((o) => o.market === asset).reverse();
   const fills = balance.fills.filter((f) => f.asset === asset).reverse();
 
@@ -62,7 +64,10 @@ export default function Activity({
           title="Refresh account"
           aria-label="Refresh account"
           disabled={refreshing}
-          onClick={refresh}
+          onClick={() => {
+            bump((n) => n + 1);
+            refresh();
+          }}
         >
           <RefreshCw className={refreshing ? "animate-spin" : ""} size={16} />
         </button>
@@ -79,6 +84,17 @@ export default function Activity({
         </div>
       ) : (
         <div className={styles.scroll}>
+          {tab === "Ledger" && (
+            <Ledger
+              key={revision}
+              revision={[
+                balance.amount,
+                balance.qty,
+                balance.orders.length,
+                balance.fills.length,
+              ].join(":")}
+            />
+          )}
           {tab === "Orders" &&
             (orders.length ? (
               <table>

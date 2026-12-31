@@ -894,3 +894,89 @@
 .policy select {
   max-width: 70%;
 }
+
+.ledgerNav {
+  display: flex;
+  gap: 18px;
+  align-items: center;
+  padding: 12px 18px;
+  color: var(--acid);
+  font-size: 12px;
+}
+.ledgerNav button:hover {
+  text-decoration: underline;
+}
+@media (max-width: 520px) {
+  .activity .bar {
+    gap: 12px;
+    padding-inline: 12px;
+  }
+  .activity .bar > button {
+    font-size: 12px;
+  }
+}
+@media (max-width: 360px) {
+  .activity .bar {
+    gap: 7px;
+    padding-inline: 8px;
+  }
+}
+
+.ledger {
+  width: 100%;
+  min-width: 0;
+}
+.ledger table {
+  width: 100%;
+}
+.ledger small {
+  display: none;
+}
+.ledger th {
+  position: sticky;
+  top: 0;
+  background: var(--surface);
+}
+@media (max-width: 800px) {
+  .ledger table,
+  .ledger tbody {
+    display: block;
+  }
+  .ledger thead {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+  .ledger tr {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px 12px;
+    padding: 14px;
+  }
+  .ledger td {
+    padding: 0;
+    min-width: 0;
+  }
+  .ledger td:nth-child(even) {
+    text-align: right;
+  }
+  .ledger td:nth-child(2),
+  .ledger td:nth-child(5),
+  .ledger td:nth-child(6),
+  .ledger small {
+    color: var(--muted);
+    font-size: 11px;
+  }
+  .ledger small {
+    display: block;
+    margin-bottom: 3px;
+  }
+  .ledger td:nth-child(3),
+  .ledger td:nth-child(4) {
+    font: 12px var(--mono);
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}
