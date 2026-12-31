@@ -1,3 +1,4 @@
+import { reservation, settlement, type Transfer } from "./ledger";
 import type {
   Balance,
   CreateOrder,
@@ -34,6 +35,7 @@ type Options = {
   now?: () => Date;
   id?: () => string;
   snapshot?: Snapshot;
+  transfer?: (entry: Transfer) => void;
   publish?: (event: RedisDbQueueData) => void;
 };
 export class OrderError extends Error {
@@ -156,7 +158,11 @@ export class SpotEngine {
     }
     Object.assign(this.last, snap.last);
     for (const [key, entry] of snap.retries ?? []) this.retries.set(key, entry);
-    for (const o of this.all.values()) if (active(o)) this.reserve(o, left(o));
+    for (const o of this.all.values())
+      if (active(o)) this.reserve(o, left(o), false);
+  }
+  hasWallet(user: string) {
+    return this.wallets.has(user);
   }
   private wallet(user: string) {
     let w = this.wallets.get(user);
@@ -248,10 +254,11 @@ export class SpotEngine {
       lastTradedPrice: this.last[asset],
     };
   }
-  private reserve(order: Order, qty: number) {
+  private reserve(order: Order, qty: number, record = true) {
     const w = this.wallet(order.userId);
-    if (order.side === "BUY") w.INR.locked += paise(order.price) * qty;
-    else w[order.market].locked += qty;
+    const delta = order.side === "BUY" ? paise(order.price) * qty : qty;
+    w[order.side === "BUY" ? "INR" : order.market].locked += delta;
+    if (record && delta) this.options.transfer?.(reservation(order, delta));
   }
   private remove(order: Order, at: Date) {
     this.reserve(order, -left(order));
@@ -565,8 +572,11 @@ export class SpotEngine {
     }));
     if (old) this.remove(old, at);
     this.all.set(order.id, order);
-    for (const { maker, qty: units, cost } of plan) {
+    for (const [index, { maker, qty: units, cost }] of plan.entries()) {
       this.reserve(maker, -units);
+      if (this.options.transfer)
+        for (const leg of settlement(fills[index]!, cost))
+          this.options.transfer(leg);
       this.settle(maker, units, cost, at);
       this.settle(order, units, cost, at);
       if (!left(maker)) this.resting[market].delete(maker.id);
