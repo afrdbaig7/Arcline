@@ -24,10 +24,6 @@ export async function subscribe(
   return subscriber;
 }
 
-export async function publish(channel: string, event: unknown) {
-  await client.publish(channel, JSON.stringify(event));
-}
-
 // A single subscription per HTTP process. Match the request before resolving it.
 const pending = new Map<string, (r: EngineResponse) => void>();
 let ready: ReturnType<typeof subscribe> | undefined;
@@ -78,11 +74,12 @@ export function request(
   });
 }
 
+export type Publication = { channel: string; payload: unknown };
 type Stream = typeof ORDER_ENGINE_STREAM_CONFIGS;
 // One ordered consumer for each service. Retry pending work before reading new entries.
 export async function consume<T>(
   stream: Stream,
-  handle: (data: T) => Promise<void>,
+  handle: (data: T) => Promise<Publication[]>,
 ) {
   const { group_name: group, stream: key } = stream;
   const reader = client.duplicate();
@@ -90,7 +87,7 @@ export async function consume<T>(
   await reader.connect();
   let needsGroup = true;
   let recovering = true;
-  let handled: string | undefined;
+  let prepared: { id: string; publications: Publication[] } | undefined;
   for (;;) {
     try {
       if (needsGroup) {
@@ -105,34 +102,39 @@ export async function consume<T>(
         group,
         "primary",
         { key, id: recovering ? "0" : ">" },
-        { COUNT: 1, BLOCK: 2000 },
+        { COUNT: 32, BLOCK: 2000 },
       );
-      const entry = Array.isArray(reply)
+      const entries = Array.isArray(reply)
         ? (
             reply[0] as
               | { messages: { id: string; message: { data: string } }[] }
               | undefined
-          )?.messages[0]
+          )?.messages
         : undefined;
-      if (!entry) {
+      if (!entries?.length) {
         recovering = false;
+        prepared = undefined;
         continue;
       }
-      // If only the acknowledgement failed, retry it without executing the command again.
-      if (handled !== entry.id) {
-        await handle(JSON.parse(entry.message.data));
-        handled = entry.id;
+      // Prefetch only already queued work. Keep execution and replies ordered
+      // and commit each command independently before retiring its stream entry.
+      for (const entry of entries) {
+        if (prepared?.id !== entry.id) {
+          const publications = await handle(JSON.parse(entry.message.data));
+          prepared = { id: entry.id, publications };
+        }
+        const batch = client.multi();
+        for (const { channel, payload } of prepared.publications)
+          batch.publish(channel, JSON.stringify(payload));
+        await batch.xAck(key, group, entry.id).xDel(key, entry.id).exec();
+        prepared = undefined;
       }
-      // These are single-consumer-group work queues. Retire only acknowledged work.
-      await client
-        .multi()
-        .xAck(key, group, entry.id)
-        .xDel(key, entry.id)
-        .exec();
-      handled = undefined;
     } catch (error) {
       console.error("Retrying stream", key, error);
-      if (String(error).includes("NOGROUP")) needsGroup = true;
+      if (String(error).includes("NOGROUP")) {
+        needsGroup = true;
+        prepared = undefined;
+      }
       recovering = true;
       await new Promise((resolve) => setTimeout(resolve, 500));
     }
