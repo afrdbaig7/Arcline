@@ -1,3 +1,4 @@
+import { engineProgress } from "./monitor";
 import { createClient } from "redis";
 import {
   ORDER_ENGINE_STREAM_CONFIGS,
@@ -30,6 +31,7 @@ let ready: ReturnType<typeof subscribe> | undefined;
 export function request(
   command: RedisQueueData,
   timeout = 5000,
+  traceparent?: string,
 ): Promise<EngineResponse> {
   const { clientId } = command;
   return new Promise((resolve) => {
@@ -61,6 +63,7 @@ export function request(
         if (pending.has(clientId))
           await client.xAdd(ORDER_ENGINE_STREAM_CONFIGS.stream, "*", {
             data: JSON.stringify(command),
+            ...(traceparent ? { traceparent } : {}),
           });
       })
       .catch(() =>
@@ -79,7 +82,11 @@ type Stream = typeof ORDER_ENGINE_STREAM_CONFIGS;
 // One ordered consumer for each service. Retry pending work before reading new entries.
 export async function consume<T>(
   stream: Stream,
-  handle: (data: T) => Promise<Publication[]>,
+  handle: (
+    data: T,
+    enqueuedAt: number,
+    traceparent?: string,
+  ) => Promise<Publication[]>,
 ) {
   const { group_name: group, stream: key } = stream;
   const reader = client.duplicate();
@@ -104,10 +111,16 @@ export async function consume<T>(
         { key, id: recovering ? "0" : ">" },
         { COUNT: 32, BLOCK: 2000 },
       );
+      engineProgress();
       const entries = Array.isArray(reply)
         ? (
             reply[0] as
-              | { messages: { id: string; message: { data: string } }[] }
+              | {
+                  messages: {
+                    id: string;
+                    message: { data: string; traceparent?: string };
+                  }[];
+                }
               | undefined
           )?.messages
         : undefined;
@@ -120,7 +133,11 @@ export async function consume<T>(
       // and commit each command independently before retiring its stream entry.
       for (const entry of entries) {
         if (prepared?.id !== entry.id) {
-          const publications = await handle(JSON.parse(entry.message.data));
+          const publications = await handle(
+            JSON.parse(entry.message.data),
+            Number(entry.id.split("-")[0]),
+            entry.message.traceparent,
+          );
           prepared = { id: entry.id, publications };
         }
         const batch = client.multi();
