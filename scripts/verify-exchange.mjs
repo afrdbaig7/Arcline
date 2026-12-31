@@ -55,9 +55,10 @@ export async function verifyExchange(ports, controls) {
   base = "http://127.0.0.1:" + ports.api;
   web = "http://127.0.0.1:" + ports.web;
   const ws = new WebSocket("ws://127.0.0.1:" + ports.ws);
+  let axisFrames = 0;
   ws.addEventListener("message", (event) => {
     const data = JSON.parse(event.data);
-    console.log("WS", data.type, data.data);
+    if (data.type === "order_book") axisFrames++;
   });
   try {
     await once(ws, "open", { signal: AbortSignal.timeout(5000) });
@@ -274,6 +275,7 @@ export async function verifyExchange(ports, controls) {
       "Concurrent retries, maker views, price levels, replace and decimal settlement agree.",
     );
 
+    const framesBeforeTata = axisFrames;
     const tata = {
       ...order,
       symbol: "INR/TATA",
@@ -339,6 +341,71 @@ export async function verifyExchange(ports, controls) {
       "TATA",
     );
     await persistedCandles("TATA", 5, 80.15);
+    assert.equal(
+      axisFrames,
+      framesBeforeTata,
+      "Unrelated symbol sent a depth frame",
+    );
+    assert.equal((await fetch(base + "/account")).status, 401);
+    const { data: account } = await api("/account", undefined, buyer);
+    for (const [path, field] of [
+      ["/balance", "balances"],
+      ["/orders", "orders"],
+      ["/fills", "fills"],
+    ]) {
+      assert.deepEqual(
+        account[field],
+        (await api(path, undefined, buyer)).data,
+      );
+    }
+    const tape = (await api("/trades?market=AXIS")).data;
+    assert.deepEqual(
+      (await api("/trades?market=AXIS&limit=2")).data,
+      tape.slice(-2),
+    );
+    assert.deepEqual(
+      (await api("/trades?market=TATA&limit=1")).data,
+      (await api("/trades?market=TATA")).data.slice(-1),
+    );
+    for (const invalid of ["0", "-1", "2.1", "1001", "bad", "1&limit=2"]) {
+      assert.equal(
+        (await fetch(base + "/trades?limit=" + invalid)).status,
+        400,
+      );
+    }
+    // Compare SQL candles against an independent aggregation of the public tape.
+    for (const [interval, seconds] of [
+      ["1m", 60],
+      ["1h", 3600],
+      ["1d", 86400],
+      ["1w", 604800],
+    ]) {
+      const expected = new Map();
+      for (const { price, qty, createdAt } of tape) {
+        const timestamp =
+          Math.floor(Date.parse(createdAt) / (1000 * seconds)) * seconds;
+        const c = expected.get(timestamp) ?? {
+          timestamp,
+          open: price,
+          high: price,
+          low: price,
+          close: price,
+          volume: 0,
+        };
+        c.high = Math.max(c.high, price);
+        c.low = Math.min(c.low, price);
+        c.close = price;
+        c.volume += qty;
+        expected.set(timestamp, c);
+      }
+      assert.deepEqual(
+        (await api("/klines?market=AXIS&interval=" + interval)).candles,
+        [...expected.values()],
+      );
+    }
+    console.log(
+      "Account snapshot, tape limits, symbol filtering and four OHLCV intervals agree.",
+    );
     console.log(
       "TATA stop-limit, iceberg display, settlement, console and persisted fills agree.",
     );

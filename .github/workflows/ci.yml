@@ -32,3 +32,16 @@ jobs:
       - run: bun run test
       - run: bun run build
       - run: bun run test:exchange
+      - name: Check benchmark workloads and invariants
+        run: |
+          bun run bench --quick
+          bun run bench:exchange --quick
+      - name: Save benchmark smoke results
+        uses: actions/upload-artifact@v4
+        with:
+          name: arcline-benchmark-smoke
+          path: |
+            .local/bench/engine-quick.json
+            .local/bench/exchange-quick.json
+          include-hidden-files: true
+          if-no-files-found: error
