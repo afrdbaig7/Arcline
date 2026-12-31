@@ -23,10 +23,10 @@ The first start builds the website and downloads checksum-verified binaries into
 - [Instant practice](http://localhost:3000/#practice) starts with ₹1,00,000 and 1,000 AXIS. Move the slider to preview a buy or sell against the latest depth snapshot. Each practice trade changes only this temporary wallet. Reset the wallet or reload the page to start over.
 - Register a demo account for the [trading desk](http://localhost:3000/trade/INR-AXIS). Click an ask to prepare a limit buy or a bid to prepare a limit sell. Review the price and quantity before submitting. Toggle between candlestick and area charts, or expand the chart and press Escape to return.
 - Use Ctrl+K or ⌘K to find a page from the home, desk or console header. Use the arrow keys and Enter to open a result.
-- Open [Arc Console](http://localhost:3000/console). **Sample data** runs the native CLI with the bundled public sample responses. **Arcline account** shows current INR/AXIS depth. Sign in to Arcline to see your own orders, fills and INR funds. Use the number keys to switch views, then select **Table** or **JSON**. Refresh to get a new snapshot.
+- Open [Arc Console](http://localhost:3000/console). **Sample data** runs the native CLI with the bundled public sample responses. **Arcline account** shows depth for INR/AXIS and INR/TATA. Sign in to Arcline to see your own orders, fills and INR funds. Use the number keys to switch views, then select **Table** or **JSON**. Refresh to get a new snapshot.
 - Stop all demo services with Ctrl+C or `bun run local:stop` in a second terminal.
 
-The launcher binds the website, API and WebSocket server to loopback on ports 3000, 4000 and 8080. It creates separate PostgreSQL and Redis instances on 15432 and 16379, applies the committed migrations, and keeps the database, secrets and engine snapshots in `.local/demo/`. Keep that folder private. On an empty local exchange the launcher seeds two synthetic counterparties, 32 sample trades across 16 hourly candles and seven bid and ask levels. Existing books are skipped. New local accounts get ₹1,00,000 and 1,000 AXIS. Deposit adds more virtual cash. Buy one unit at the lowest ask or sell one at the highest bid using a limit order. Orders are finite.
+The launcher binds the website, API and WebSocket server to loopback on ports 3000, 4000 and 8080. It creates separate PostgreSQL and Redis instances on 15432 and 16379, applies the committed migrations, and keeps the database, secrets and engine snapshots in `.local/demo/`. Keep that folder private. For each empty market, the launcher seeds two synthetic counterparties, 32 sample trades across 16 hourly candles and seven bid and ask levels. Existing books are skipped. New demo accounts get ₹1,00,000, 1,000 AXIS and 1,000 TATA. Deposit adds more virtual cash. Buy one unit at the lowest ask or sell one at the highest bid using a limit order. Orders are finite.
 
 ## Arc Console and the native CLI
 
@@ -45,8 +45,8 @@ The second command launches Kite's full terminal UI. It handles Zerodha sign-in 
 | `bun run kite:demo cex-orders` | Read CEX orders if a CEX session token is already set in the shell as `CEX_TOKEN`. The other private views are `cex-fills` and `cex-funds`. |
 | `bun run kite:build` | Compile the included Rust source with Cargo and the pinned rustup toolchain |
 | `bun run kite:source --help` | Run the local Rust debug build |
-| `bun run test` | Check the integration against the upstream samples and a local CEX test server |
-| `bun run test:exchange` | With the demo stopped, start a temporary exchange, match test orders, check both accounts and verify cancellation |
+| `bun run test` | Run execution regressions, seeded randomized checks and terminal integration tests |
+| `bun run test:exchange` | Start an isolated exchange and check both markets, concurrent retries, the WebSocket feed, settlement, Arc Console and database candles |
 | `bun run kite:test` | Run the original Rust suite with its bundled fixtures |
 
 The normal launcher installs Kite 0.3.2 from [Zerodha’s release](https://github.com/zerodha/kite-cli/releases/tag/v0.3.2). Its release configuration includes defaults for interactive sign-in. Custom source builds need their own configuration as explained in [Kite development](apps/kite-cli/CONTRIBUTING.md). See the [terminal guide](apps/kite-cli/docs/guide/tui.md) and [CLI reference](apps/kite-cli/docs/CLI_REFERENCE.md).
@@ -57,16 +57,26 @@ The web client uses `/api/kite` and the shell uses `scripts/kite-demo.ts`. Both 
 
 ## Matching and settlement
 
-The HTTP service queues orders in Redis. The matching engine updates its in-memory order book and publishes depth changes to connected browsers over WebSockets. A worker records orders, fills and positions in PostgreSQL.
+The engine processes one command at a time. The best price wins, then the oldest order at that price. Trades execute at the resting order’s price. Each account sees its own side, order ID, filled units and maker or taker role. Limit prices and average execution prices stay separate.
 
-## Features
+- Prices have up to two decimal places. Quantities are whole units. The engine settles INR in integer paise and PostgreSQL stores prices as decimals.
+- A quantity-based market order fills completely or is rejected by default. Choose **Immediate or cancel** to allow a partial fill. Cash buys spend up to a cap. Cash sells target at least the requested proceeds.
+- Limit orders reserve only the remaining units or their limit value. The desk supports good till cancelled, immediate or cancel, fill or kill and post only. Replacing a standard limit order loses queue priority. If the replacement fails, the original order stays in place.
+- **Stop-loss** queues a market order. **Stop-limit** queues a limit order. A buy triggers at or above its threshold and a sell at or below, based on executed prices. A sell reserves units, a stop-limit buy reserves its limit value and a stop-market buy checks available cash at activation. An unfillable stop-market cancels.
+- **Iceberg** reserves the whole order and displays one slice at a time. A refreshed slice joins the end of its price level. Each order supports up to 1,000 slices.
+- A match against your own order rejects the incoming order before it changes any balances. Cancel an open order from **Orders** to release its remaining reservation.
 
-- User authentication (bcrypt-hashed passwords)
-- Place, match, and cancel orders in real time
-- Live order book and trade execution via an in-memory matching engine
-- Live order book updates and interactive price and volume charts
-- Asynchronous trade/order persistence — writes never block matching
-- Interactive trading UI with live charts (lightweight-charts)
+### Reproduce a multi-price fill
+
+On an empty market, post sells for two units at ₹181 and three at ₹182 from one account. Buy five units at a limit of ₹182 from a second account. Both accounts should show two fills, a total of ₹908 and an average price of ₹181.60. The buyer’s original limit stays at ₹182.
+
+For API clients, reuse the same `Idempotency-Key` header and request body after a timeout on `POST /order` or `PATCH /order/:orderId`. A replay returns the original accepted receipt. A different order under that account and key returns HTTP 409. Use `GET /order/:orderId` for current status. Order options include `timeInForce` (GTC, IOC, FOK, POST_ONLY), `triggerPrice` for a stop and `displayQty` for an iceberg.
+
+### Verification and recovery
+
+Run `bun run lint`, `bun run typecheck`, `bun run test`, `bun run build` and `bun run test:exchange`. [GitHub Actions](.github/workflows/ci.yml) runs these checks on pull requests and pushes to main. The temporary stack uses ports 13000, 14000, 18080, 25432 and 26379 and removes its own test data on exit.
+
+Redis carries commands and live depth. A worker persists each order and its fills in a PostgreSQL transaction. The single matching process checkpoints orders, balances, queue priority and retry receipts to `spot-v1.json` every five seconds when changed. A crash can lose changes since the last checkpoint. PostgreSQL history alone cannot recover the live book. Use this exchange for paper trading only.
 
 ## Tech Stack
 
@@ -103,7 +113,7 @@ Arcline/
 
 ## Development with your own local services
 
-For hot reloading, start your own PostgreSQL and Redis instances. Use a dedicated development database and export `DATABASE_URL`, `REDIS_URL` and `JWT_SECRET` in the shell. The example file uses Docker hostnames. Set `CEX_HTTP_URL` for the Next.js server if the API is elsewhere. The default is `http://127.0.0.1:4000`. **Deployment warning.** The original production settings reference upstream domains and container images. Keep the demo local. Review the hosts in `apps/client/src/utils.ts`, API origins, GitHub Actions, Docker images, and proxy configuration before using your own production infrastructure.
+For hot reloading, start your own PostgreSQL and Redis instances. Use a dedicated development database and export `DATABASE_URL`, `REDIS_URL` and `JWT_SECRET` in the shell. The example file uses Docker hostnames. Set `CEX_HTTP_URL` for the Next.js server if the API is elsewhere. The default is `http://127.0.0.1:4000`. Configure `NEXT_PUBLIC_HTTP_URL`, `NEXT_PUBLIC_WS_URL` and `NEXT_PUBLIC_SITE_URL` before building the web client. Set `WEB_ORIGINS` to a comma-separated list of allowed origins on the API. Deployment runs manually. Configure your own `IMAGE_NAMESPACE`, `HTTP_URL`, registry and SSH secrets and proxy hostnames before using it.
 
 ```sh
 bun install --frozen-lockfile
