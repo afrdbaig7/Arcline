@@ -9,7 +9,10 @@ export function topPrices(book: ClientOrderBook) {
   return {
     bid,
     ask,
-    spread: bid !== undefined && ask !== undefined ? ask - bid : undefined,
+    spread:
+      bid !== undefined && ask !== undefined
+        ? (Math.round(ask * 100) - Math.round(bid * 100)) / 100
+        : undefined,
   };
 }
 

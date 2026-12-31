@@ -35,13 +35,14 @@ export default function TerminalLinks({ snapshot }: { snapshot: Snapshot }) {
   ];
   const levels = buy ? book?.asks : book?.bids.slice().reverse();
   let remaining = qty,
-    total = 0;
+    costPaise = 0;
   for (const { price, qty: available } of levels ?? []) {
     const fill = Math.min(remaining, available);
-    total += price * fill;
+    costPaise += Math.round(price * 100) * fill;
     remaining -= fill;
     if (!remaining) break;
   }
+  const total = costPaise / 100;
   const error = !book
     ? "Waiting for market data"
     : remaining
@@ -54,7 +55,8 @@ export default function TerminalLinks({ snapshot }: { snapshot: Snapshot }) {
   const trade = () => {
     if (error) return;
     setWallet({
-      cash: wallet.cash + (buy ? -total : total),
+      cash:
+        (Math.round(wallet.cash * 100) + (buy ? -costPaise : costPaise)) / 100,
       units: wallet.units + (buy ? qty : -qty),
       receipt: `${buy ? "Bought" : "Sold"} ${qty} AXIS for ${rupees(total)}`,
       count: wallet.count + 1,
