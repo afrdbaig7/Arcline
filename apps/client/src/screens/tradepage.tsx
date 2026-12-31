@@ -123,7 +123,10 @@ function TradePanel({
   const cancelOrder = async (order: Order) => {
     try {
       await axios.delete(HTTP_URL + "/order/" + order.id, {
-        headers: { Authorization: "Bearer " + localStorage.getItem("token") },
+        headers: {
+          "Idempotency-Key": "cancel-" + order.id,
+          Authorization: "Bearer " + localStorage.getItem("token"),
+        },
         timeout: 7000,
       });
       if (replacing?.id === order.id) setReplacing(null);
@@ -307,6 +310,9 @@ function TradePanel({
     });
   }, [isLoggedIn, symbol]);
 
+  const depositRetry = useRef<{ amount: number; key: string } | null>(null);
+  const depositing = useRef(false);
+  const [depositPending, setDepositPending] = useState(false);
   const addBalance = async () => {
     if (!isLoggedIn) return;
 
@@ -319,19 +325,34 @@ function TradePanel({
       return;
     }
 
-    const res = await axios.post(`${HTTP_URL}/balance`, data, {
-      headers: {
-        Authorization: `Bearer ${localStorage.getItem("token")}`,
-      },
-      validateStatus: () => true,
-    });
-
-    if (res.data.data === true) {
-      getBalance();
-      setAmountDepositPopup(false);
-      toast.success(res.data.message);
-    } else {
-      toast.error(res.data.message);
+    if (depositing.current) return;
+    depositing.current = true;
+    setDepositPending(true);
+    if (depositRetry.current?.amount !== data.amount)
+      depositRetry.current = { amount: data.amount, key: crypto.randomUUID() };
+    try {
+      const res = await axios.post(HTTP_URL + "/balance", data, {
+        headers: {
+          Authorization: "Bearer " + localStorage.getItem("token"),
+          "Idempotency-Key": depositRetry.current.key,
+        },
+        timeout: 7500,
+        validateStatus: () => true,
+      });
+      if (res.status >= 500) throw Error("Confirmation delayed");
+      depositRetry.current = null;
+      if (res.data.data === true) {
+        void getBalance();
+        setAmountDepositPopup(false);
+        toast.success(res.data.message);
+      } else toast.error(res.data.message);
+    } catch {
+      toast.error(
+        "Confirmation delayed. Retry the same amount to check your deposit.",
+      );
+    } finally {
+      depositing.current = false;
+      setDepositPending(false);
     }
   };
 
@@ -602,8 +623,12 @@ function TradePanel({
               />
             </label>
             <div className="mt-6">
-              <button type="submit" className="btn primary">
-                Deposit
+              <button
+                type="submit"
+                className="btn primary"
+                disabled={depositPending}
+              >
+                {depositPending ? "Confirming…" : "Deposit"}
               </button>
               <button
                 type="button"
