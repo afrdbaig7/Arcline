@@ -6,12 +6,20 @@
       "dependsOn": ["^build"],
       "inputs": ["$TURBO_DEFAULT$", ".env*"],
       "outputs": [".next/**", "!.next/cache/**"],
-      "env": ["NEXT_PUBLIC_NODE_ENV"]
+      "env": [
+        "NEXT_PUBLIC_HTTP_URL",
+        "NEXT_PUBLIC_WS_URL",
+        "NEXT_PUBLIC_SITE_URL"
+      ]
     },
     "client#build": {
       "dependsOn": ["^build"],
       "cache": false,
-      "env": ["NEXT_PUBLIC_NODE_ENV"]
+      "env": [
+        "NEXT_PUBLIC_HTTP_URL",
+        "NEXT_PUBLIC_WS_URL",
+        "NEXT_PUBLIC_SITE_URL"
+      ]
     },
     "lint": {
       "dependsOn": ["^lint"]

@@ -29,6 +29,8 @@ yarn-error.log
 .gitignore
 .upstream
 .local
+**/.local
+**/spot-v1.json*
 dist
 **/.turbo
 .turbo

@@ -40,4 +40,8 @@ yarn-error.log*
 # Local tools, build dependencies and isolated demo data
 /.upstream/
 /.local/
+/apps/engine/.local/
 .agents-reverse-engineer/
+
+spot-v1.json
+spot-v1.json.tmp
