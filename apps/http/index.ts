@@ -1,3 +1,4 @@
+import { getLedger } from "./routes/get-ledger";
 import express from "express";
 import cors from "cors";
 import { signup } from "./routes/signup";
@@ -56,6 +57,7 @@ app.get("/orders", auth, getOrders);
 app.get("/fills", auth, getFills);
 
 app.get("/balance", auth, getBalance);
+app.get("/ledger", auth, getLedger);
 
 app.get("/klines", getKlines);
 
