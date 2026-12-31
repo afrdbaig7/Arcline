@@ -158,13 +158,13 @@ export type RedisQueueData =
     }
   | {
       type: "get_trades";
-      data: { market: OrderBookKey };
+      data: { market: OrderBookKey; limit?: number };
       clientId: string;
       responseStream: string;
       responseGroup: string;
     }
   | {
-      type: "get_user_balance";
+      type: "get_user_balance" | "get_account";
       data: { userId: string };
       clientId: string;
       responseStream: string;
@@ -181,6 +181,7 @@ export type RedisQueueData =
 export type EngineCommandType =
   | "create_order"
   | "get_depth"
+  | "get_account"
   | "get_user_balance"
   | "get_order"
   | "get_orders"

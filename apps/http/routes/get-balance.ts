@@ -7,3 +7,8 @@ export async function getBalance(req: Request, res: Response) {
     data: { userId: req.userId },
   });
 }
+
+export async function getAccount(req: Request, res: Response) {
+  res.set("Cache-Control", "private, no-store");
+  return dispatch(res, { type: "get_account", data: { userId: req.userId } });
+}

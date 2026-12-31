@@ -35,9 +35,17 @@ export function execute(
       case "get_fills":
         return ok(engine.fills(cmd.data.userId));
       case "get_trades":
-        return ok(engine.trades(cmd.data.market));
+        return ok(engine.trades(cmd.data.market, cmd.data.limit));
       case "get_depth":
         return ok(engine.depth(cmd.data.symbol.split("-")[1] as OrderBookKey));
+      case "get_account": {
+        const { userId } = cmd.data;
+        return ok({
+          balances: engine.balance(userId),
+          orders: engine.orders(userId),
+          fills: engine.fills(userId),
+        });
+      }
       case "get_user_balance":
         return ok(engine.balance(cmd.data.userId));
       case "add_user_balance":
