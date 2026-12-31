@@ -9,6 +9,7 @@ const samples = {
 
 const cex = {
   cex: { title: "CEX depth", args: ["market", "quote", "CEX:AXIS"] },
+  "cex-tata": { title: "TATA depth", args: ["market", "quote", "CEX:TATA"] },
   "cex-orders": { title: "My orders", args: ["orders", "list"] },
   "cex-fills": { title: "My fills", args: ["orders", "trades"] },
   "cex-funds": {
@@ -28,7 +29,7 @@ export function isCex(view: View): view is CexView {
 }
 
 export function needsAccount(view: View) {
-  return isCex(view) && view !== "cex";
+  return isCex(view) && view !== "cex" && view !== "cex-tata";
 }
 
 export function isView(value: string | null): value is View {

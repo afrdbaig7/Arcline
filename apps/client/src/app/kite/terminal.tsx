@@ -204,7 +204,7 @@ export default function KiteTerminal({ initial }: { initial: View }) {
             </h1>
             <p>
               {cex
-                ? "Inspect AXIS depth and your paper trading account."
+                ? "Inspect AXIS and TATA depth and your paper trading account."
                 : "Run read-only commands using Zerodha’s sample data."}
             </p>
           </div>
@@ -230,7 +230,7 @@ export default function KiteTerminal({ initial }: { initial: View }) {
                 aria-pressed={view === id}
               >
                 <kbd>{index + 1}</kbd>
-                {id === "cex" ? "Depth" : views[id].title}
+                {id === "cex" ? "AXIS depth" : views[id].title}
               </button>
             ))}
           </nav>
@@ -287,9 +287,12 @@ export default function KiteTerminal({ initial }: { initial: View }) {
                 </div>
               ) : (
                 <>
-                  {!json && (view === "quote" || view === "cex") && (
-                    <QuoteStrip text={result.output ?? ""} />
-                  )}
+                  {!json &&
+                    (view === "quote" ||
+                      view === "cex" ||
+                      view === "cex-tata") && (
+                      <QuoteStrip text={result.output ?? ""} />
+                    )}
                   <pre
                     ref={output}
                     key={key}
@@ -326,8 +329,12 @@ export default function KiteTerminal({ initial }: { initial: View }) {
               )}
               <span>Read only</span>
               {cex && (
-                <Link href={tradePath} className="text-link">
-                  Trade AXIS <ArrowUpRight size={14} />
+                <Link
+                  href={view === "cex-tata" ? "/trade/INR-TATA" : tradePath}
+                  className="text-link"
+                >
+                  Trade {view === "cex-tata" ? "TATA" : "AXIS"}{" "}
+                  <ArrowUpRight size={14} />
                 </Link>
               )}
             </footer>

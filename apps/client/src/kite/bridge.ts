@@ -23,7 +23,10 @@ const fixtures = {
 
 function kitePath() {
   const cwd = process.cwd();
-  const root = basename(cwd) === "client" ? resolve(cwd, "../..") : cwd;
+  const root =
+    basename(cwd) === "client"
+      ? resolve(/* turbopackIgnore: true */ cwd, "../..")
+      : cwd;
   const exe = process.platform === "win32" ? "kite.exe" : "kite";
   const source = resolve(root, "apps/kite-cli/target/debug", exe);
   const release = resolve(root, ".local/kite", exe);

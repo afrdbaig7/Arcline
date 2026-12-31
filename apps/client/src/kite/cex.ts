@@ -2,6 +2,7 @@ import type {
   Balance,
   ClientOrderBook,
   Fill,
+  AccountFill,
   Order,
   Profile,
 } from "@repo/common/common";
@@ -16,7 +17,10 @@ export class DemoError extends Error {
   }
 }
 
-export function cexQuote(book: ClientOrderBook) {
+export function cexQuote(
+  book: ClientOrderBook,
+  asset: "AXIS" | "TATA" = "AXIS",
+) {
   const level = ({ price, qty }: ClientOrderBook["asks"][number]) => ({
     price,
     quantity: qty,
@@ -27,7 +31,7 @@ export function cexQuote(book: ClientOrderBook) {
     levels.reduce((n, item) => n + item.quantity, 0);
   // Omit order counts and previous close. CEX publishes aggregate quantities.
   return {
-    "CEX:AXIS": {
+    ["CEX:" + asset]: {
       last_price: book.lastTradedPrice,
       buy_quantity: total(buy),
       sell_quantity: total(sell),
@@ -54,7 +58,13 @@ function cexOrder(order: Order) {
     exchange: "CEX",
     tradingsymbol: order.market,
     product: "SPOT",
-    order_type: order.type,
+    order_type: order.triggerPrice
+      ? order.type === "LIMIT"
+        ? "SL"
+        : "SL-M"
+      : order.type,
+    trigger_price: order.triggerPrice,
+    disclosed_quantity: order.displayQty,
     transaction_type: order.side,
     quantity: order.qty,
     filled_quantity: order.filledQty,
@@ -65,19 +75,25 @@ function cexOrder(order: Order) {
   };
 }
 
-export function cexTrade(fill: Fill, userId: string) {
-  // The exchange records the taker's side. Show the viewer's own side and
-  // order ID, without including any counterparty identifiers.
-  const taker = fill.takerId === userId;
-  if (!taker && fill.makerId !== userId) throw new Error("Unexpected fill");
+export function cexTrade(fill: Fill | AccountFill, userId: string) {
+  // Older servers returned raw executions. Prefer the account-scoped API.
+  let side = fill.side;
+  let orderId: string;
+  if ("orderId" in fill) orderId = fill.orderId;
+  else {
+    const taker = fill.takerId === userId;
+    if (!taker && fill.makerId !== userId) throw new Error("Unexpected fill");
+    orderId = taker ? fill.takerOrderId : fill.makerOrderId;
+    if (!taker) side = side === "BUY" ? "SELL" : "BUY";
+  }
   return {
     trade_id: fill.id,
-    order_id: taker ? fill.takerOrderId : fill.makerOrderId,
+    order_id: orderId,
     fill_timestamp: ist.format(new Date(fill.createdAt)),
     exchange: "CEX",
     tradingsymbol: fill.asset,
     product: "SPOT",
-    transaction_type: taker ? fill.side : fill.side === "BUY" ? "SELL" : "BUY",
+    transaction_type: side,
     average_price: fill.price,
     quantity: fill.filledQty,
   };
@@ -104,11 +120,12 @@ export async function cexResponse(
   authorization?: string,
 ): Promise<[string, unknown]> {
   try {
-    if (view === "cex") {
+    if (view === "cex" || view === "cex-tata") {
+      const asset = view === "cex" ? "AXIS" : "TATA";
       const { orderbookToSend } = await read<{
         orderbookToSend: ClientOrderBook;
-      }>("/depth/INR-AXIS");
-      return ["/quote", cexQuote(orderbookToSend)];
+      }>("/depth/INR-" + asset);
+      return ["/quote", cexQuote(orderbookToSend, asset)];
     }
     if (!authorization?.startsWith("Bearer ")) {
       throw new DemoError("Sign in to CEX to see your demo account.", 401);
@@ -120,7 +137,7 @@ export async function cexResponse(
     if (view === "cex-fills") {
       const [{ profile }, { data }] = await Promise.all([
         read<{ profile: Profile }>("/profile", authorization),
-        read<{ data: Fill[] }>("/fills", authorization),
+        read<{ data: (AccountFill | Fill)[] }>("/fills", authorization),
       ]);
       return ["/trades", data.map((fill) => cexTrade(fill, profile.id))];
     }
@@ -131,7 +148,7 @@ export async function cexResponse(
       "/user/margins/equity",
       {
         enabled: true,
-        net: INR.total - INR.locked,
+        net: (Math.round(INR.total * 100) - Math.round(INR.locked * 100)) / 100,
         available: { cash: INR.total },
         utilised: { debits: INR.locked },
       },
