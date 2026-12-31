@@ -9,6 +9,13 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 jobs:
+  monitoring:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check monitoring containers and dashboards
+        run: bash scripts/check-monitoring.sh
   verify:
     runs-on: ubuntu-latest
     timeout-minutes: 20
