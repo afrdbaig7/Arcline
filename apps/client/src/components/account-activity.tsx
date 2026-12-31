@@ -2,13 +2,20 @@
 
 import { useState } from "react";
 import { RefreshCw } from "lucide-react";
-import type { Fill, Order, Profile } from "@repo/common/common";
+import type { AccountFill, Order } from "@repo/common/common";
 import { decimal } from "@/utils";
 import styles from "@/screens/desk.module.css";
 
 type ActivityProps = {
-  balance: { amount: number; qty: number; orders: Order[]; fills: Fill[] };
-  profile: Profile | null;
+  editOrder: (o: Order) => void;
+  cancelOrder: (o: Order) => void;
+  asset: string;
+  balance: {
+    amount: number;
+    qty: number;
+    orders: Order[];
+    fills: AccountFill[];
+  };
 
   refreshing: boolean;
   refresh: () => void;
@@ -27,13 +34,16 @@ function when(time: Date) {
 
 export default function Activity({
   balance,
-  profile,
+  asset,
+  editOrder,
+  cancelOrder,
 
   refreshing,
   refresh,
 }: ActivityProps) {
   const [tab, setTab] = useState<(typeof tabs)[number]>("Balances");
-  const { orders, fills } = balance;
+  const orders = balance.orders.filter((o) => o.market === asset).reverse();
+  const fills = balance.fills.filter((f) => f.asset === asset).reverse();
 
   return (
     <section className={styles.activity}>
@@ -63,7 +73,8 @@ export default function Activity({
             Available funds<b>₹{decimal(balance.amount)}</b>
           </div>
           <div>
-            Available AXIS<b>{balance.qty.toLocaleString("en-IN")}</b>
+            Available {asset}
+            <b>{balance.qty.toLocaleString("en-IN")}</b>
           </div>
         </div>
       ) : (
@@ -76,9 +87,11 @@ export default function Activity({
                     <th>Side</th>
                     <th>Status</th>
                     <th>Type</th>
-                    <th>Price</th>
+                    <th>Limit</th>
+                    <th>Avg. fill</th>
                     <th>Filled / Qty</th>
                     <th>Updated</th>
+                    <th>Manage</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -88,12 +101,47 @@ export default function Activity({
                         {order.side}
                       </td>
                       <td>{order.status.replaceAll("_", " ")}</td>
-                      <td>{order.type}</td>
-                      <td>{order.price}</td>
+                      <td>
+                        {order.triggerPrice
+                          ? "STOP " +
+                            order.type +
+                            " ₹" +
+                            decimal(order.triggerPrice) +
+                            (order.triggeredAt ? " · triggered" : "")
+                          : order.displayQty
+                            ? "ICEBERG × " + order.displayQty
+                            : order.type}
+                      </td>
+                      <td>
+                        {order.type === "MARKET" ? "—" : decimal(order.price)}
+                      </td>
+                      <td>
+                        {order.averagePrice != null
+                          ? decimal(order.averagePrice)
+                          : "—"}
+                      </td>
                       <td>
                         {order.filledQty} / {order.qty}
                       </td>
                       <td>{when(order.updatedAt)}</td>
+                      <td>
+                        {(order.status === "OPEN" ||
+                          order.status === "PARTIAL_FILLED") && (
+                          <>
+                            {!order.triggerPrice && !order.displayQty && (
+                              <button
+                                className="mr-4"
+                                onClick={() => editOrder(order)}
+                              >
+                                Replace
+                              </button>
+                            )}
+                            <button onClick={() => cancelOrder(order)}>
+                              Cancel
+                            </button>
+                          </>
+                        )}
+                      </td>
                     </tr>
                   ))}
                 </tbody>
@@ -110,18 +158,13 @@ export default function Activity({
                     <th>Side</th>
                     <th>Asset</th>
                     <th>Price</th>
-                    <th>Filled / Qty</th>
+                    <th>Fill / Order qty</th>
                     <th>Time</th>
                   </tr>
                 </thead>
                 <tbody>
                   {fills.map((fill) => {
-                    const role =
-                      profile?.id === fill.makerId
-                        ? "Maker"
-                        : profile?.id === fill.takerId
-                          ? "Taker"
-                          : "Unknown";
+                    const role = fill.role === "MAKER" ? "Maker" : "Taker";
                     const side = fill.side;
                     return (
                       <tr key={fill.id}>

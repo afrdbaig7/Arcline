@@ -1,3 +1,4 @@
+import { notFound } from "next/navigation";
 import { TradePage } from "@/screens/tradepage";
 
 export const metadata = { title: "Trade" };
@@ -8,5 +9,6 @@ export default async function trade({
 }) {
   const symbol = (await params).symbol;
 
-  return <TradePage symbol={symbol} />;
+  if (symbol !== "INR-AXIS" && symbol !== "INR-TATA") notFound();
+  return <TradePage key={symbol} symbol={symbol} />;
 }

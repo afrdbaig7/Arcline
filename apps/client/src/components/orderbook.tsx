@@ -1,6 +1,6 @@
 "use client";
 
-import type { ClientOrderBook, Order } from "@repo/common/common";
+import type { ClientOrderBook, Trade } from "@repo/common/common";
 import { decimal } from "@/utils";
 import styles from "@/screens/desk.module.css";
 
@@ -15,7 +15,7 @@ export default function OrderBook({
   onSelect,
 }: {
   book: ClientOrderBook;
-  trades: Order[];
+  trades: Trade[];
   currency: string;
   asset: string;
   priceTone?: string;
