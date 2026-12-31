@@ -21,7 +21,11 @@ export const app = express();
 app.use(express.json());
 app.use(
   cors({
-    origin: ["http://localhost:3000", "http://127.0.0.1:3000", "https://exchange.amitesh.work"],
+    origin: (
+      process.env.WEB_ORIGINS ?? "http://localhost:3000,http://127.0.0.1:3000"
+    )
+      .split(",")
+      .map((s) => s.trim()),
     credentials: true,
   }),
 );
@@ -34,9 +38,10 @@ app.post("/signup", signup);
 
 app.post("/signin", signin);
 
-app.get("/profile", auth, profile)
+app.get("/profile", auth, profile);
 
 app.post("/order", auth, createOrder);
+app.patch("/order/:orderId", auth, createOrder);
 
 app.get("/order/:orderId", auth, getSingleOrder);
 

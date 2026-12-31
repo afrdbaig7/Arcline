@@ -2,10 +2,11 @@ import os from "os";
 import cluster from "cluster";
 import { app } from ".";
 
+const port = Number(process.env.HTTP_PORT ?? 4000);
 const cpus = os.cpus().length;
 const listen = () =>
-  app.listen({ port: 4000, host: process.env.CEX_BIND_HOST }, () =>
-    console.log("CEX API listening on port 4000"),
+  app.listen({ port, host: process.env.CEX_BIND_HOST }, () =>
+    console.log("CEX API listening on port", port),
   );
 
 if (process.env.NODE_ENV === "production") {
