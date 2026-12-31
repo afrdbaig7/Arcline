@@ -1,16 +1,35 @@
 import { recover, report } from "@repo/engine/audit";
 import { setTimeout as wait } from "node:timers/promises";
+import { monitor, publishAudit } from "@repo/redis/monitor";
+import { AuditAlerts } from "./alerts";
 
-// The matching process commits all writes. Independently replay and compare
-// the projections at a consistent cut, without taking a lock on the live book.
 const interval = Number(process.env.ARCLINE_AUDIT_MS ?? 60000);
 if (!Number.isSafeInteger(interval) || interval < 1000)
   throw new Error("Invalid ARCLINE_AUDIT_MS");
+monitor("audit");
+const alerts = new AuditAlerts();
+// Allow the engine to create the opening journal before the first pass.
+await wait(2000);
 for (;;) {
-  await wait(interval);
+  const start = performance.now();
+  let sequence: string | null = null;
   try {
-    console.log("Reconciliation passed", report(await recover()));
+    const verified = report(await recover());
+    sequence = verified.sequence;
+    console.log("Reconciliation passed", verified);
   } catch (error) {
     console.error("RECONCILIATION FAILED", error);
   }
+  const ok = sequence !== null;
+  void publishAudit(
+    {
+      at: Date.now(),
+      ok,
+      sequence,
+      durationMs: Math.round(performance.now() - start),
+    },
+    interval,
+  );
+  void alerts.update(ok);
+  await wait(interval);
 }
