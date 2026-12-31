@@ -29,7 +29,7 @@ export default function OrderBook({
     bidSize + askSize ? Math.round((100 * bidSize) / (bidSize + askSize)) : 0;
   function levels(side: "asks" | "bids") {
     const rows = side === "bids" ? book.bids.slice().reverse() : book.asks;
-    const max = Math.max(...rows.map((row) => row.qty), 1);
+    const max = rows.reduce((max, row) => Math.max(max, row.qty), 1);
     return (
       <div className={styles.levels} data-side={side}>
         {rows.length ? (
@@ -72,8 +72,8 @@ export default function OrderBook({
             trades
               .slice()
               .reverse()
-              .map((trade, index) => (
-                <div className={styles.level} key={trade.id + index}>
+              .map((trade) => (
+                <div className={styles.level} key={trade.id}>
                   <span className={trade.side === "BUY" ? "up" : "down"}>
                     {trade.price}
                   </span>

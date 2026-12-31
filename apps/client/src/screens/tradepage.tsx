@@ -11,13 +11,20 @@ import TradingChart, {
   type ChartBar,
 } from "@/components/tradingchart";
 import { ArrowUpRight, Plus, X } from "lucide-react";
-import { useCallback, useEffect, useState, useRef } from "react";
+import {
+  useCallback,
+  useEffect,
+  useEffectEvent,
+  useState,
+  useRef,
+} from "react";
 import {
   addBalanceSchema,
   Candle,
   ClientOrderBook,
   createOrderClientSchema,
   AccountFill,
+  type Balance,
   Trade,
   Order,
   orderSide,
@@ -90,6 +97,7 @@ function TradePanel({
       `${HTTP_URL}/klines?market=${symbol.split("-")[1]}&interval=${chartInterval}`,
       {
         validateStatus: () => true,
+        timeout: 7000,
       },
     );
 
@@ -235,79 +243,67 @@ function TradePanel({
     }
   };
 
-  const getOrders = useCallback(async () => {
-    if (!isLoggedIn) {
-      setOrders([]);
-      return;
-    }
-
-    const res = await axios.get(`${HTTP_URL}/orders`, {
-      headers: {
-        Authorization: `Bearer ${localStorage.getItem("token")}`,
-      },
-      validateStatus: () => true,
-    });
-
-    if (res.status <= 201) {
-      setOrders(res.data.data);
-    }
-  }, [isLoggedIn]);
-
-  const getFills = useCallback(async () => {
-    if (!isLoggedIn) {
-      setFills([]);
-      return;
-    }
-
-    const res = await axios.get(`${HTTP_URL}/fills`, {
-      headers: {
-        Authorization: `Bearer ${localStorage.getItem("token")}`,
-      },
-      validateStatus: () => true,
-    });
-
-    if (res.status <= 201) {
-      setFills(res.data.data);
-    }
-  }, [isLoggedIn]);
-
+  const tradesRequest = useRef(0);
   const getTrades = useCallback(async () => {
-    const res = await axios.get(
-      `${HTTP_URL}/trades?market=${symbol.split("-")[1]}`,
-      {
-        validateStatus: () => true,
+    const request = ++tradesRequest.current;
+    // The book needs only the most recent trade to color its last price.
+    const res = await axios.get<{ data: Trade[] }>(HTTP_URL + "/trades", {
+      params: {
+        market: symbol.split("-")[1],
+        limit: orderbookType === "BOOK" ? 1 : undefined,
       },
-    );
+      timeout: 7000,
+    });
+    if (request !== tradesRequest.current) return;
+    setTrades(res.data.data);
+    setLastTradedPriceSide(res.data.data.at(-1)?.side ?? null);
+  }, [symbol, orderbookType]);
 
-    if (res.status <= 201) {
-      setTrades(res.data.data);
-      setLastTradedPriceSide(res.data.data.at(-1)?.side ?? null);
-    }
-  }, [symbol]);
-
-  const getBalance = useCallback(async () => {
-    if (!isLoggedIn) {
+  const accountRequest = useRef(0);
+  const refreshAccountDetails = useCallback(async () => {
+    const request = ++accountRequest.current;
+    const token = localStorage.getItem("token");
+    if (!isLoggedIn || !token) {
       setBalance({ amount: 0, qty: 0 });
+      setOrders([]);
+      setFills([]);
+      setAccountDetailsRefreshing(false);
       return;
     }
-
-    const res = await axios.get(`${HTTP_URL}/balance`, {
-      headers: {
-        Authorization: `Bearer ${localStorage.getItem("token")}`,
-      },
-      validateStatus: () => true,
-    });
-
-    if (res.status >= 400) return;
-    setBalance({
-      amount:
-        (Math.round(res.data.data.INR.total * 100) -
-          Math.round(res.data.data.INR.locked * 100)) /
-        100,
-      qty:
-        res.data.data[symbol.split("-")[1]].total -
-        res.data.data[symbol.split("-")[1]].locked,
-    });
+    setAccountDetailsRefreshing(true);
+    try {
+      const {
+        data: { data },
+      } = await axios.get<{
+        data: {
+          balances: Balance[string];
+          orders: Order[];
+          fills: AccountFill[];
+        };
+      }>(HTTP_URL + "/account", {
+        headers: { Authorization: "Bearer " + token },
+        timeout: 7000,
+      });
+      if (
+        request !== accountRequest.current ||
+        token !== localStorage.getItem("token")
+      )
+        return;
+      const { INR } = data.balances;
+      const inventory = data.balances[symbol === "INR-AXIS" ? "AXIS" : "TATA"];
+      setBalance({
+        amount:
+          (Math.round(INR.total * 100) - Math.round(INR.locked * 100)) / 100,
+        qty: inventory.total - inventory.locked,
+      });
+      setOrders(data.orders);
+      setFills(data.fills);
+    } catch {
+      // Keep the last complete account until the next update or manual refresh.
+    } finally {
+      if (request === accountRequest.current)
+        setAccountDetailsRefreshing(false);
+    }
   }, [isLoggedIn, symbol]);
 
   const depositRetry = useRef<{ amount: number; key: string } | null>(null);
@@ -342,7 +338,7 @@ function TradePanel({
       if (res.status >= 500) throw Error("Confirmation delayed");
       depositRetry.current = null;
       if (res.data.data === true) {
-        void getBalance();
+        void refreshAccountDetails();
         setAmountDepositPopup(false);
         toast.success(res.data.message);
       } else toast.error(res.data.message);
@@ -356,67 +352,117 @@ function TradePanel({
     }
   };
 
-  const getDepth = useCallback(async () => {
-    const res = await axios.get(`${HTTP_URL}/depth/${symbol}`, {
-      validateStatus: () => true,
-    });
-
-    if (res.status <= 201) {
-      setOrderbook(res.data.orderbookToSend);
-    }
-  }, [symbol]);
-
-  const refreshAccountDetails = useCallback(async () => {
-    if (!isLoggedIn) return;
-
-    setAccountDetailsRefreshing(true);
-    await Promise.allSettled([getBalance(), getOrders(), getFills()]);
-    setAccountDetailsRefreshing(false);
-  }, [getBalance, getFills, getOrders, isLoggedIn]);
-
   function handleLogout() {
     logout();
     router.push("/auth");
   }
+  useEffect(() => {
+    void getKlines().catch(() => {});
+  }, [getKlines]);
+  useEffect(() => {
+    void getTrades().catch(() => {});
+  }, [getTrades]);
+  useEffect(() => {
+    queueMicrotask(() => void refreshAccountDetails());
+  }, [refreshAccountDetails]);
+
+  const refreshData = useEffectEvent(async (market: boolean) => {
+    await Promise.allSettled(
+      market
+        ? [getTrades(), getKlines(), refreshAccountDetails()]
+        : [refreshAccountDetails()],
+    );
+  });
 
   useEffect(() => {
-    queueMicrotask(() => {
-      void getTrades();
-      void getKlines();
-      void refreshAccountDetails();
-    });
-    const timer = window.setTimeout(getKlines, 800);
-    return () => window.clearTimeout(timer);
-  }, [getKlines, getTrades, refreshAccountDetails, orderBook]);
+    let stopped = false;
+    let revision = 0,
+      frame = 0,
+      reconnect = 0;
+    let ws: WebSocket;
+    let latest: ClientOrderBook;
+    let refreshTimer = 0,
+      dirty = false,
+      marketChanged = false,
+      running = false;
 
-  useEffect(() => {
-    queueMicrotask(() => {
-      void getDepth();
-      void getKlines();
-    });
-  }, [getDepth, getKlines]);
-
-  useEffect(() => {
-    const ws = new WebSocket(WS_URL);
-
-    ws.onopen = () => {
-      ws.send(
-        JSON.stringify({
-          type: "SUBSCRIBE",
-          payload: { symbol },
-        }),
-      );
-    };
-
-    ws.onmessage = (event) => {
-      const parsedData = JSON.parse(event.data);
-
-      if (parsedData.type === "order_book") {
-        setOrderbook(parsedData.data);
+    // At most one read group in flight. If more updates arrive, flush one
+    // trailing refresh using the latest interval, tab and account.
+    function schedule(market: boolean) {
+      dirty = true;
+      marketChanged ||= market;
+      if (refreshTimer || running || stopped) return;
+      refreshTimer = window.setTimeout(async () => {
+        refreshTimer = 0;
+        running = true;
+        const includeMarket = marketChanged;
+        dirty = false;
+        marketChanged = false;
+        try {
+          await refreshData(includeMarket);
+        } finally {
+          running = false;
+          if (dirty && !stopped) schedule(false);
+        }
+      }, 200);
+    }
+    async function snapshot() {
+      const requested = ++revision;
+      try {
+        const res = await axios.get(HTTP_URL + "/depth/" + symbol, {
+          timeout: 7000,
+        });
+        if (!stopped && requested === revision)
+          setOrderbook(res.data.orderbookToSend);
+      } catch {
+        // The subscription will supply the next complete snapshot.
       }
+    }
+    function connect(retry: boolean) {
+      ws = new WebSocket(WS_URL);
+      ws.onopen = () => {
+        ws.send(
+          JSON.stringify({
+            type: "SUBSCRIBE",
+            payload: { symbol, accountHints: isLoggedIn },
+          }),
+        );
+        void snapshot();
+        if (retry) schedule(true);
+      };
+      ws.onmessage = (event) => {
+        const message = JSON.parse(event.data);
+        if (message.type === "refresh_account") {
+          schedule(false);
+          return;
+        }
+        if (message.type !== "order_book") return;
+        revision++;
+        latest = message.data;
+        if (!frame)
+          frame = requestAnimationFrame(() => {
+            frame = 0;
+            setOrderbook(latest);
+          });
+        schedule(true);
+      };
+      ws.onclose = () => {
+        if (stopped) return;
+        void snapshot();
+        reconnect = window.setTimeout(() => connect(true), 1500);
+      };
+    }
+    connect(false);
+    return () => {
+      stopped = true;
+      cancelAnimationFrame(frame);
+      window.clearTimeout(reconnect);
+      window.clearTimeout(refreshTimer);
+      ws.onmessage = null;
+      ws.onopen = null;
+      ws.close();
     };
-    return () => ws.close();
-  }, [symbol]);
+  }, [symbol, isLoggedIn]);
 
   const [currency, asset] = symbol.split("-");
   const otherAsset = asset === "AXIS" ? "TATA" : "AXIS";
