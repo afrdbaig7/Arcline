@@ -1,3 +1,5 @@
+import { counters } from "@repo/redis/metrics";
+import { begin, end, SpanKind, type Span } from "@repo/redis/trace";
 import { prisma, type Prisma } from "@repo/db/db";
 import type {
   EngineResponse,
@@ -248,18 +250,48 @@ export class Exchange {
     this.state = await recover();
     return report(this.state);
   }
-  private async write(state: Runtime, command: Command, key: string) {
-    const entry = state.apply(command, key, new Date());
+  private async write(
+    state: Runtime,
+    command: Command,
+    key: string,
+    parent?: Span,
+  ) {
+    const match = parent
+      ? begin("engine.apply", SpanKind.INTERNAL, parent)
+      : undefined;
+    let entry: Entry;
+    try {
+      entry = state.apply(command, key, new Date());
+    } catch (error) {
+      end(match, true);
+      throw error;
+    }
+    end(match);
     if (entry.receipt.ok) {
-      await commit(entry);
+      const db = parent
+        ? begin("postgres.commit", SpanKind.CLIENT, parent)
+        : undefined;
+      const start = performance.now();
+      try {
+        await commit(entry);
+      } catch (error) {
+        end(db, true);
+        throw error;
+      }
       state.sequence = entry.sequence;
+      db?.setAttribute("arcline.sequence", String(entry.sequence));
+      end(db);
+      counters.observe("commit", performance.now() - start);
+      if (command.type === "create_order") counters.add("orders");
+      if (entry.effects.fills.length)
+        counters.add("fills", entry.effects.fills.length);
     }
     return entry.receipt;
   }
 
   // The stream consumer invokes exactly one command at a time. Never serve the
   // speculative state after a failed or ambiguous COMMIT, even to read requests.
-  async handle(cmd: RedisQueueData): Promise<EngineResponse> {
+  async handle(cmd: RedisQueueData, parent?: Span): Promise<EngineResponse> {
     try {
       const state = (this.state ??= await recover());
       const { clientId } = cmd;
@@ -274,6 +306,7 @@ export class Exchange {
           state,
           { type: "open_wallet", data: { userId: cmd.data.userId } },
           "wallet",
+          parent,
         );
       }
       if (
@@ -292,6 +325,7 @@ export class Exchange {
         select: { receipt: true, command: true },
       });
       if (prior) {
+        parent?.setAttribute("arcline.retry", true);
         if (!sameRequest(prior.command as unknown as Command, command))
           return {
             clientId,
@@ -301,7 +335,10 @@ export class Exchange {
           };
         return { clientId, ...(prior.receipt as unknown as Receipt) };
       }
-      return { clientId, ...(await this.write(state, command, requestKey)) };
+      return {
+        clientId,
+        ...(await this.write(state, command, requestKey, parent)),
+      };
     } catch (error) {
       this.state = undefined;
       throw error;
