@@ -4,7 +4,7 @@
 
 I wanted a place to try a trade and see exactly what happens on the other side of the order book. Arcline lets you start with virtual funds, place a limit order, and follow the fill from the chart to your account. Open Arc Console to inspect the same market from a terminal.
 
-[Quick start](#start-locally) · [Trading desk](apps/client/README.md) · [Performance](#performance) · [Architecture](#architecture)
+[Quick start](#start-locally) · [Trading desk](apps/client/README.md) · [Monitoring](#monitoring) · [Performance](#performance) · [Architecture](#architecture)
 
 ![Arcline](apps/client/public/arcline-bull.png)
 
@@ -82,6 +82,14 @@ PostgreSQL stores the append-only journal, double-entry ledger, orders, fills an
 With the demo running, use `bun run replay --local` to rebuild the book in memory or `bun run reconcile --local` to compare it with the stored orders and fills. Both commands are read-only. The exchange test also interrupts the engine, PostgreSQL and Redis on a disposable cluster. See [recovery and reconciliation](docs/recovery.md) for upgrade instructions, expected test results and limitations.
 
 Use a single matching process. Keep PostgreSQL backups. Full replay time grows with history. Arcline is for paper trading only.
+
+## Monitoring
+
+Open [Status](http://localhost:3000/status) to check six services, inspect the last minute of orders and fills, and compare queue depth with processing latency. To follow one order through submission, execution and settlement, select its status under **Orders** on the trading desk.
+
+The API exposes `/health/live`, `/health/ready`, `/status` and `/metrics`. The [monitoring guide](docs/monitoring.md) covers the optional Prometheus, Grafana and Jaeger stack, OpenTelemetry trace IDs, reconciliation alerts and a local failure drill.
+
+![Live system health](docs/monitoring/status.png)
 
 ## Performance
 
