@@ -142,9 +142,8 @@ async function seedMarket(work, psql, password, ports, asset) {
       break;
   }
   sql(`WITH samples AS (SELECT id,row_number() OVER (ORDER BY "createdAt","sequence") AS n FROM "Fill" WHERE ${filter})
-    UPDATE "Fill" f SET "createdAt" = date_trunc('hour',now() AT TIME ZONE 'UTC') - ((${prices.length}-samples.n)/2+1)*interval '1 hour' + (1-samples.n%2)*interval '30 minutes'
+    UPDATE "Fill" f SET "chartTime" = date_trunc('hour',now() AT TIME ZONE 'UTC') - ((${prices.length}-samples.n)/2+1)*interval '1 hour' + (1-samples.n%2)*interval '30 minutes'
     FROM samples WHERE f.id=samples.id`);
-  await wait(5100);
   writeFileSync(marker, "Practice liquidity initialized\n");
   console.log("Practice orders ready on INR/" + asset);
 }

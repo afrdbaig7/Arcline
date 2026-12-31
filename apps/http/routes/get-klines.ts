@@ -30,8 +30,10 @@ export async function generateCandles(
   const candlesMap = new Map<number, Candle>();
 
   if (fills.length >= 1) {
-    for (const fill of fills) {
-      const timestamp = fill.createdAt.getTime();
+    const time = (f: (typeof fills)[number]) =>
+      (f.chartTime ?? f.createdAt).getTime();
+    for (const fill of fills.sort((a, b) => time(a) - time(b))) {
+      const timestamp = time(fill);
 
       const bucket = Math.floor(timestamp / bucketSize) * bucketSize;
 
