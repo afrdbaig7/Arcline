@@ -1,3 +1,5 @@
+import { metrics, readiness, status } from "./routes/health";
+import { timeline } from "./routes/timeline";
 import { getLedger } from "./routes/get-ledger";
 import express from "express";
 import cors from "cors";
@@ -28,12 +30,19 @@ app.use(
       .split(",")
       .map((s) => s.trim()),
     credentials: true,
+    exposedHeaders: ["X-Trace-Id"],
   }),
 );
 
 app.get("/", (_req, res) => {
   res.send("ok");
 });
+
+app.get("/health/live", (_req, res) => res.json({ live: true }));
+app.get("/health/ready", readiness);
+app.get("/status", status);
+app.get("/metrics", metrics);
+app.get("/order/:orderId/timeline", auth, timeline);
 
 app.post("/signup", signup);
 
