@@ -22,11 +22,12 @@ The first start builds the website and downloads checksum-verified binaries into
 - Open [Arcline](http://localhost:3000) and choose Bull or Bear to control the animated scene. The pause button stops autoplay. The scene also respects your device’s reduced motion preference.
 - [Instant practice](http://localhost:3000/#practice) starts with ₹1,00,000 and 1,000 AXIS. Move the slider to preview a buy or sell against the latest depth snapshot. Each practice trade changes only this temporary wallet. Reset the wallet or reload the page to start over.
 - Register a demo account for the [trading desk](http://localhost:3000/trade/INR-AXIS). Click an ask to prepare a limit buy or a bid to prepare a limit sell. Review the price and quantity before submitting. Toggle between candlestick and area charts, or expand the chart and press Escape to return.
+- Use **Ledger** on the trading desk to inspect cash, inventory, order holds and releases for both markets.
 - Use Ctrl+K or ⌘K to find a page from the home, desk or console header. Use the arrow keys and Enter to open a result.
 - Open [Arc Console](http://localhost:3000/console). **Sample data** runs the native CLI with the bundled public sample responses. **Arcline account** shows depth for INR/AXIS and INR/TATA. Sign in to Arcline to see your own orders, fills and INR funds. Use the number keys to switch views, then select **Table** or **JSON**. Refresh to get a new snapshot.
 - Stop all demo services with Ctrl+C or `bun run local:stop` in a second terminal.
 
-The launcher binds the website, API and WebSocket server to loopback on ports 3000, 4000 and 8080. It creates separate PostgreSQL and Redis instances on 15432 and 16379, applies the committed migrations, and keeps the database, secrets and engine snapshots in `.local/demo/`. Keep that folder private. For each empty market, the launcher seeds two synthetic counterparties, 32 sample trades across 16 hourly candles and seven bid and ask levels. Existing books are skipped. New demo accounts get ₹1,00,000, 1,000 AXIS and 1,000 TATA. Deposit adds more virtual cash. Buy one unit at the lowest ask or sell one at the highest bid using a limit order. Orders are finite.
+The launcher binds the website, API and WebSocket server to loopback on ports 3000, 4000 and 8080. It creates separate PostgreSQL and Redis instances on 15432 and 16379, applies the committed migrations, and keeps the database, secrets and any earlier engine snapshots in `.local/demo/`. Keep that folder private. For each empty market, the launcher seeds two synthetic counterparties, 32 sample trades across 16 hourly candles and seven bid and ask levels. Existing books are skipped. New demo accounts get ₹1,00,000, 1,000 AXIS and 1,000 TATA. Deposit adds more virtual cash. Buy one unit at the lowest ask or sell one at the highest bid using a limit order. Orders are finite.
 
 ## Arc Console and the native CLI
 
@@ -70,13 +71,17 @@ The engine processes one command at a time. The best price wins, then the oldest
 
 On an empty market, post sells for two units at ₹181 and three at ₹182 from one account. Buy five units at a limit of ₹182 from a second account. Both accounts should show two fills, a total of ₹908 and an average price of ₹181.60. The buyer’s original limit stays at ₹182.
 
-For API clients, reuse the same `Idempotency-Key` header and request body after a timeout on `POST /order` or `PATCH /order/:orderId`. A replay returns the original accepted receipt. A different order under that account and key returns HTTP 409. Use `GET /order/:orderId` for current status. Order options include `timeInForce` (GTC, IOC, FOK, POST_ONLY), `triggerPrice` for a stop and `displayQty` for an iceberg.
+For API clients, reuse the same `Idempotency-Key` header and request body after a timeout on `POST /order`, `PATCH /order/:orderId`, `DELETE /order/:orderId` or `POST /balance`. A replay returns the original accepted receipt. A different order under that account and key returns HTTP 409. Use `GET /order/:orderId` for current status. Order options include `timeInForce` (GTC, IOC, FOK, POST_ONLY), `triggerPrice` for a stop and `displayQty` for an iceberg.
 
 ### Verification and recovery
 
 Run `bun run lint`, `bun run typecheck`, `bun run test`, `bun run build` and `bun run test:exchange`. [GitHub Actions](.github/workflows/ci.yml) runs these checks on pull requests and pushes to main. The temporary stack uses ports 13000, 14000, 18080, 25432 and 26379 and removes its own test data on exit.
 
-Redis carries commands and live depth. A worker persists each order and its fills in a PostgreSQL transaction. The single matching process checkpoints orders, balances, queue priority and retry receipts to `spot-v1.json` every five seconds when changed. A crash can lose changes since the last checkpoint. PostgreSQL history alone cannot recover the live book. Use this exchange for paper trading only.
+PostgreSQL stores the append-only journal, double-entry ledger, orders, fills and retry receipts. The engine confirms each write after the transaction commits. On startup it replays accepted commands, restores price-time priority and checks the resulting balances and orders. Redis delivers requests and live updates. The database worker runs independent reconciliation every minute.
+
+With the demo running, use `bun run replay --local` to rebuild the book in memory or `bun run reconcile --local` to compare it with the stored orders and fills. Both commands are read-only. The exchange test also interrupts the engine, PostgreSQL and Redis on a disposable cluster. See [recovery and reconciliation](docs/recovery.md) for upgrade instructions, expected test results and limitations.
+
+Use a single matching process. Keep PostgreSQL backups. Full replay time grows with history. Arcline is for paper trading only.
 
 ## Tech Stack
 
@@ -91,7 +96,21 @@ Redis carries commands and live depth. A worker persists each order and its fill
 
 ## Architecture
 
-![Architecture](./architecture.png)
+```mermaid
+flowchart LR
+  Desk[Trading desk] --> API[HTTP API]
+  Console[Arc Console] --> API
+  API -->|Commands| Redis
+  Redis --> Engine[Matching engine]
+  Engine -->|Atomic commit| DB[(PostgreSQL)]
+  DB -->|Replay at startup| Engine
+  Engine -->|Receipts and depth| Redis
+  Redis -->|Receipts| API
+  Redis --> WS[WebSocket server]
+  WS --> Desk
+  API -->|Ledger and candles| DB
+  Audit[Reconciliation worker] -->|Read-only checks| DB
+```
 
 ## Project Structure
 
@@ -101,9 +120,9 @@ Arcline/
 │   ├── client/         # Next.js trading UI
 │   ├── kite-cli/       # Native Rust terminal, tests and sample responses
 │   ├── http/           # Express API — auth, enqueues orders
-│   ├── engine/         # In-memory order-matching engine
+│   ├── engine/         # Matching, settlement, journal and recovery
 │   ├── ws/             # WebSocket server — live updates via Redis pub/sub
-│   └── db-worker/      # Consumes Redis events, persists to Postgres
+│   └── db-worker/      # Replays the journal and reconciles the database
 ├── packages/
 │   ├── db/             # Prisma schema + client
 │   ├── redis/          # Shared Redis pub/sub + queue client
