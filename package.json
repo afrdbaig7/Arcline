@@ -24,6 +24,8 @@
     "kite:test": "node scripts/kite.mjs test",
     "kite:demo": "bun scripts/kite-demo.ts",
     "test": "bun run kite:install && bun test scripts",
+    "reconcile": "bun apps/engine/audit.ts",
+    "replay": "bun apps/engine/audit.ts --replay",
     "test:exchange": "node scripts/local.mjs test",
     "lint": "turbo run lint",
     "format": "prettier --write \"**/*.{ts,tsx,md}\"",
