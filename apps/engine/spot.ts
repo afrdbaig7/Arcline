@@ -3,6 +3,7 @@ import { reservation, settlement, type Transfer } from "./ledger";
 import type {
   Balance,
   CreateOrder,
+  Preview,
   Order,
   OrderBookKey,
   Fill,
@@ -152,7 +153,7 @@ export class SpotEngine {
   hasWallet(user: string) {
     return this.wallets.has(user);
   }
-  private wallet(user: string) {
+  private wallet(user: string, readOnly = false) {
     let w = this.wallets.get(user);
     if (!w) {
       w = {
@@ -160,7 +161,7 @@ export class SpotEngine {
         AXIS: { total: 1000, locked: 0 },
         TATA: { total: 1000, locked: 0 },
       };
-      this.wallets.set(user, w);
+      if (!readOnly) this.wallets.set(user, w);
     }
     return w;
   }
@@ -322,7 +323,20 @@ export class SpotEngine {
       }
     }
   }
-  private place(input: CreateOrder, activated?: Order): Receipt {
+  preview(input: CreateOrder): Preview {
+    return this.place(input, undefined, true);
+  }
+  private place(
+    input: CreateOrder,
+    activated: undefined,
+    preview: true,
+  ): Preview;
+  private place(input: CreateOrder, activated?: Order): Receipt;
+  private place(
+    input: CreateOrder,
+    activated?: Order,
+    preview = false,
+  ): Receipt | Preview {
     const {
       orderId,
       userId,
@@ -410,13 +424,26 @@ export class SpotEngine {
         !triggered(stop, this.last[market]),
         "Trigger already reached. Move the stop beyond the last price.",
       );
-      const wallet = this.wallet(userId);
+      const wallet = this.wallet(userId, preview);
       const funds = buy ? wallet.INR : wallet[market];
       check(
         funds.total - funds.locked >=
           (buy ? exact(amount * input.qty) : input.qty),
         "Insufficient available balance",
       );
+      if (preview)
+        return {
+          filledQty: 0,
+          restingQty: input.qty,
+          cancelledQty: 0,
+          total: 0,
+          averagePrice: null,
+          reserve: buy ? (amount * input.qty) / 100 : input.qty,
+          reserveAsset: buy ? "INR" : market,
+          released: 0,
+          levels: [],
+          conditional: true,
+        };
       this.trackOrder(stop);
       this.stops[market].add(stop);
       this.reserve(stop, stop.qty);
@@ -489,7 +516,7 @@ export class SpotEngine {
       );
     const rest =
       limit && (tif === "GTC" || tif === "POST_ONLY") ? qty - filled : 0;
-    const w = this.wallet(userId);
+    const w = this.wallet(userId, preview);
     const available = buy
       ? w.INR.total - w.INR.locked
       : w[market].total - w[market].locked;
@@ -504,10 +531,31 @@ export class SpotEngine {
       const seller = buy ? maker.userId : userId;
       credits.set(
         seller,
-        exact((credits.get(seller) ?? this.wallet(seller).INR.total) + cost),
+        exact(
+          (credits.get(seller) ?? this.wallet(seller, preview).INR.total) +
+            cost,
+        ),
       );
     }
 
+    // A quote ends before any ID allocation, state mutation, posting or publication.
+    if (preview) {
+      const byPrice = new Map<number, number>();
+      for (const { maker, qty } of plan)
+        byPrice.set(maker.price, (byPrice.get(maker.price) ?? 0) + qty);
+      return {
+        filledQty: filled,
+        restingQty: rest,
+        cancelledQty: qty - filled - rest,
+        total: spent / 100,
+        averagePrice: filled ? spent / filled / 100 : null,
+        reserve: buy ? (amount * rest) / 100 : rest,
+        reserveAsset: buy ? "INR" : market,
+        released: buy ? released / 100 : released,
+        levels: [...byPrice].map(([price, qty]) => ({ price, qty })),
+        conditional: false,
+      };
+    }
     const at = this.options.now?.() ?? new Date();
     const order: Order = {
       id: orderId,

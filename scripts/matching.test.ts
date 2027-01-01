@@ -5,7 +5,6 @@ import { checkpoint, restore } from "../apps/engine/engine-store";
 import { describe, test, expect } from "bun:test";
 import { SpotEngine, OrderError } from "../apps/engine/spot";
 import type { CreateOrder } from "../packages/common";
-import { cexTrade } from "../apps/client/src/kite/cex";
 
 function setup() {
   let seq = 0;
@@ -92,8 +91,8 @@ describe("execution and settlement", () => {
       filledQty: 4,
       askedQty: 4,
     });
-    expect(cexTrade(maker!, "a").transaction_type).toBe("SELL");
-    expect(cexTrade(taker!, "b").transaction_type).toBe("BUY");
+    expect(maker!.side).toBe("SELL");
+    expect(taker!.side).toBe("BUY");
     expect(maker).not.toHaveProperty("takerId");
   });
 });

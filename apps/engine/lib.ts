@@ -16,6 +16,8 @@ export function execute(
   });
   try {
     switch (cmd.type) {
+      case "preview_order":
+        return ok(engine.preview(cmd.data), "Indicative execution");
       case "create_order": {
         const receipt = engine.submit(cmd.data);
         return ok(

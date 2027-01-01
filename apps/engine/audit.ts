@@ -7,7 +7,9 @@ async function main() {
       "utf8",
     ).trim();
     process.env.DATABASE_URL =
-      "postgresql://cex:" +
+      "postgresql://" +
+      encodeURIComponent(process.env.ARCLINE_DB_USER || "arcline") +
+      ":" +
       encodeURIComponent(password) +
       "@127.0.0.1:15432/postgres";
   }

@@ -114,7 +114,26 @@ export type RedisWsQueueData =
     data: UserBasedOrderBook;
   };
 
+export type Preview = {
+  filledQty: number;
+  restingQty: number;
+  cancelledQty: number;
+  total: number;
+  averagePrice: number | null;
+  reserve: number;
+  reserveAsset: BalanceKey;
+  released: number;
+  levels: { price: number; qty: number }[];
+  conditional: boolean;
+};
 export type RedisQueueData =
+  | {
+      type: "preview_order";
+      data: CreateOrder;
+      clientId: string;
+      responseStream: string;
+      responseGroup: string;
+    }
   | {
       type: "create_order";
       data: CreateOrder;
