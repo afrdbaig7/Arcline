@@ -9,8 +9,8 @@ const cpus = os.cpus().length;
 const listen = () => {
   monitor("api");
   startTracing("http");
-  app.listen({ port, host: process.env.CEX_BIND_HOST }, () =>
-    console.log("CEX API listening on port", port),
+  app.listen({ port, host: process.env.ARCLINE_BIND_HOST }, () =>
+    console.log("Arcline API listening on port", port),
   );
 };
 

@@ -53,11 +53,17 @@ async function participant(port, asset) {
 }
 
 // Only called by the local launcher before the site opens. Never cross a user's order.
-export async function seedPractice(work, psql, password, ports) {
-  await seedMarket(work, psql, password, ports, "AXIS");
-  await seedMarket(work, psql, password, ports, "TATA");
+export async function seedPractice(
+  work,
+  psql,
+  password,
+  ports,
+  role = "arcline",
+) {
+  await seedMarket(work, psql, password, ports, "AXIS", role);
+  await seedMarket(work, psql, password, ports, "TATA", role);
 }
-async function seedMarket(work, psql, password, ports, asset) {
+async function seedMarket(work, psql, password, ports, asset, role) {
   const port = ports.api;
   const marker = join(
     work,
@@ -119,7 +125,7 @@ async function seedMarket(work, psql, password, ports, asset) {
         "-p",
         String(ports.pg),
         "-U",
-        "cex",
+        role,
         "-d",
         "postgres",
         "-c",

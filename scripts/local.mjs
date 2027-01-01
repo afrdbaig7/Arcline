@@ -1,10 +1,12 @@
+import simPorts from "../packages/terminal/ports.json" with { type: "json" };
 import { createRequire } from "node:module";
-// Run a private CEX demo on this computer. Never connect to an existing database.
+// Run a private Arcline demo on this computer. Never connect to an existing database.
 import { once } from "node:events";
 import { spawn, spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import {
   existsSync,
+  statSync,
   mkdirSync,
   mkdtempSync,
   rmSync,
@@ -14,7 +16,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { createServer, createConnection } from "node:net";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
 import { setTimeout as wait } from "node:timers/promises";
@@ -23,15 +25,23 @@ import { downloadArchive } from "./releases.mjs";
 const root = fileURLToPath(new URL("../", import.meta.url));
 const benchmarking = process.argv[2] === "bench";
 const testing = benchmarking || process.argv[2] === "test";
-const ports = testing
-  ? { web: 13000, api: 14000, ws: 18080, pg: 25432, redis: 26379 }
-  : { web: 3000, api: 4000, ws: 8080, pg: 15432, redis: 16379 };
-const work = testing
-  ? mkdtempSync(join(tmpdir(), "cex-test-"))
-  : join(root, ".local", "demo");
+const testSimulation = process.argv[2] === "sim-test";
+const sim = testSimulation || process.argv[2] === "sim";
+const ports = sim
+  ? simPorts
+  : testing
+    ? { web: 13000, api: 14000, ws: 18080, pg: 25432, redis: 26379 }
+    : { web: 3000, api: 4000, ws: 8080, pg: 15432, redis: 16379 };
+const work =
+  testing || sim
+    ? mkdtempSync(join(tmpdir(), sim ? "arcline-sim-" : "arcline-test-"))
+    : join(root, ".local", "demo");
 const pgData = join(work, "postgres");
 const host = "127.0.0.1";
-const stopFile = join(work, "stop");
+const stopFile =
+  sim || process.argv[2] === "sim-stop"
+    ? join(root, ".local", "simulation.stop")
+    : join(work, "stop");
 const windows = process.platform === "win32";
 const children = new Set();
 let pgStarted = false;
@@ -82,7 +92,7 @@ async function redisBin() {
   return binary;
 }
 
-function start(cmd, args, cwd, env) {
+function start(cmd, args, cwd, env, finite = false) {
   const child = spawn(cmd, args, {
     cwd,
     stdio: "inherit",
@@ -93,6 +103,7 @@ function start(cmd, args, cwd, env) {
   child.once("error", fail);
   child.once("exit", (code) => {
     if (!children.delete(child)) return;
+    if (finite && code === 0) return;
     if (!stopping) fail(new Error(`${cmd} stopped (${code})`));
   });
   return child;
@@ -154,20 +165,28 @@ function secret(file) {
 }
 
 async function main() {
+  if (sim && process.argv.includes("--help")) {
+    run("bun", ["scripts/liquidity.ts", "--help"]);
+    return;
+  }
   await Promise.all(Object.values(ports).map(checkFree));
+  if (sim) mkdirSync(join(root, ".local"), { recursive: true });
   mkdirSync(work, { recursive: true, mode: 0o700 });
   if (existsSync(stopFile)) unlinkSync(stopFile);
   run(ctl, ["--version"]);
   const redis = await redisBin();
   run(redis, ["--version"]);
-  if (!benchmarking)
-    run("bun", [
-      "run",
-      existsSync(join(root, "apps/client/.next/prerender-manifest.json")) &&
-      existsSync(join(root, "apps/client/.next/BUILD_ID"))
-        ? "kite:install"
-        : "build",
-    ]);
+  const buildId = join(root, "apps/client/.next/BUILD_ID");
+  if (
+    !benchmarking &&
+    (!existsSync(buildId) ||
+      statSync(join(root, "apps/client/src/app/console/page.tsx")).mtimeMs >
+        statSync(buildId).mtimeMs ||
+      !existsSync(join(root, "apps/client/.next/server/app/console/page.js")))
+  )
+    run("bun", ["run", "build"]);
+  const role =
+    testing || sim ? "arcline" : process.env.ARCLINE_DB_USER || "arcline";
 
   const password = secret("postgres.pass");
   if (!existsSync(join(pgData, "PG_VERSION"))) {
@@ -175,7 +194,7 @@ async function main() {
       "-D",
       pgData,
       "-U",
-      "cex",
+      role,
       "--pwfile=" + join(work, "postgres.pass"),
       "--auth=scram-sha-256",
       "--no-locale",
@@ -202,15 +221,23 @@ async function main() {
   if (testing && !benchmarking)
     receiver = await (await import("./monitor-receiver.mjs")).receiver();
   const services = {
+    ...(sim
+      ? {
+          WEB_ORIGINS:
+            "http://127.0.0.1:" + ports.web + ",http://localhost:" + ports.web,
+          OTEL_SDK_DISABLED: "true",
+          ARCLINE_ALERT_WEBHOOK: "",
+        }
+      : {}),
     ...(testing
       ? (receiver?.env ?? {
           OTEL_SDK_DISABLED: "true",
           ARCLINE_ALERT_WEBHOOK: "",
         })
       : {}),
-    DATABASE_URL: `postgresql://cex:${password}@${host}:${ports.pg}/postgres`,
+    DATABASE_URL: `postgresql://${encodeURIComponent(role)}:${password}@${host}:${ports.pg}/postgres`,
     REDIS_URL: "redis://" + host + ":" + ports.redis,
-    CEX_BIND_HOST: host,
+    ARCLINE_BIND_HOST: host,
     HTTP_PORT: String(ports.api),
     WS_PORT: String(ports.ws),
     ARCLINE_ENGINE_DIR: work,
@@ -233,7 +260,7 @@ async function main() {
         String(ports.redis),
         "--loglevel",
         "warning",
-        ...(testing ? ["--save", "", "--appendonly", "no"] : []),
+        ...(testing || sim ? ["--save", "", "--appendonly", "no"] : []),
       ],
       work,
     );
@@ -255,9 +282,9 @@ async function main() {
     stop();
     return;
   }
-  if (!testing) {
+  if (!testing && !sim) {
     const { seedPractice } = await import("./practice.mjs");
-    await seedPractice(work, join(pg, "psql"), password, ports);
+    await seedPractice(work, join(pg, "psql"), password, ports, role);
   }
   start(
     process.execPath,
@@ -270,11 +297,51 @@ async function main() {
       String(ports.web),
     ],
     join(root, "apps/client"),
-    {
-      CEX_HTTP_URL: "http://" + host + ":" + ports.api,
-    },
+    {},
   );
   await ready(ports.web);
+  if (sim) {
+    const worker = start(
+      "bun",
+      [
+        join(root, "scripts/liquidity.ts"),
+        ...(testSimulation
+          ? ["block", "--steps", "24", "--interval", "500"]
+          : process.argv.slice(3)),
+      ],
+      work,
+      { ...services, ARCLINE_SIM_WORKER: "1" },
+      true,
+    );
+    if (testSimulation) {
+      const [status] = await once(worker, "exit", {
+        signal: AbortSignal.timeout(180000),
+      });
+      if (status !== 0) throw Error("Simulation worker failed.");
+      run("bun", ["scripts/verify-simulation.ts"]);
+      run("bun", ["apps/engine/audit.ts"], {
+        env: { ...process.env, ...services },
+      });
+      stop();
+      return;
+    }
+    console.log(
+      "Disposable simulation at http://127.0.0.1:" +
+        ports.web +
+        "/trade/INR-AXIS",
+    );
+    console.log(
+      "Stop with bun run local:sim:stop or Ctrl+C. Accounts and data expire on shutdown.",
+    );
+    while (!stopping) {
+      if (existsSync(stopFile)) {
+        stop();
+        break;
+      }
+      await wait(300);
+    }
+    return;
+  }
   if (testing) {
     const { verifyExchange } = await import("./verify-exchange.mjs");
     // All process handles below belong to this disposable test cluster.
@@ -355,7 +422,7 @@ async function main() {
             "-p",
             String(ports.pg),
             "-U",
-            "cex",
+            role,
             "-d",
             "postgres",
             "-c",
@@ -384,12 +451,12 @@ async function main() {
   timer.unref();
 }
 
-if (process.argv[2] === "stop") {
-  if (existsSync(work)) writeFileSync(stopFile, "");
+if (process.argv[2] === "stop" || process.argv[2] === "sim-stop") {
+  if (existsSync(dirname(stopFile))) writeFileSync(stopFile, "");
 } else {
   await main().catch(fail);
-  if (testing) {
-    // Only the new, randomly named test cluster belongs to this run.
+  if (testing || sim) {
+    // Only the randomly named, disposable cluster belongs to this run.
     rmSync(work, {
       recursive: true,
       force: true,

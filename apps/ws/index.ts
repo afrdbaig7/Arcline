@@ -8,7 +8,7 @@ const subscriber = await subscribe("arcline:depth", (message) =>
 );
 const wss = new WebSocketServer({
   port: Number(process.env.WS_PORT ?? 8080),
-  host: process.env.CEX_BIND_HOST,
+  host: process.env.ARCLINE_BIND_HOST,
 });
 monitor("feed", () => (subscriber.isReady ? wss.clients.size : null));
 wss.on("connection", (ws) => {
