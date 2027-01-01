@@ -1,3 +1,5 @@
+import { analyze, type Opening } from "./performance";
+export type { PerformanceReport } from "./performance";
 import { OrderBook, StopBook } from "./book";
 import { reservation, settlement, type Transfer } from "./ledger";
 import type {
@@ -99,6 +101,7 @@ export class SpotEngine {
   private readonly all = new Map<string, Order>();
   private readonly executions: Fill[] = [];
   private readonly value = new Map<string, number>();
+  private readonly openings = new Map<string, Opening>();
   private readonly wallets = new Map<string, Wallet>();
   private readonly retries = new Map<string, Retry>();
   private readonly books = { AXIS: new OrderBook(), TATA: new OrderBook() };
@@ -134,6 +137,10 @@ export class SpotEngine {
         );
     }
     Object.assign(this.last, snap.last);
+    // The durable journal replays from its genesis balances. Earlier inventory
+    // from an imported snapshot becomes a new performance baseline.
+    for (const [user, w] of this.wallets) this.recordOpening(user, w, true);
+
     for (const [key, entry] of snap.retries ?? []) this.retries.set(key, entry);
     for (const o of this.all.values())
       if (active(o)) this.reserve(o, left(o), false);
@@ -161,9 +168,31 @@ export class SpotEngine {
         AXIS: { total: 1000, locked: 0 },
         TATA: { total: 1000, locked: 0 },
       };
-      if (!readOnly) this.wallets.set(user, w);
+      if (!readOnly) {
+        this.wallets.set(user, w);
+        this.recordOpening(user, w, false);
+      }
     }
     return w;
+  }
+  private recordOpening(user: string, w: Wallet, imported: boolean) {
+    const time =
+      (imported ? this.executions.at(-1)?.createdAt : undefined) ??
+      this.options.now?.() ??
+      new Date();
+    this.openings.set(user, {
+      offset: this.executions.length,
+      time: time.toISOString(),
+      prices: { ...this.last },
+      cash: w.INR.total,
+      quantities: { AXIS: w.AXIS.total, TATA: w.TATA.total },
+      deposits: [],
+      imported,
+    });
+  }
+  performance(user: string) {
+    const wallet = this.balance(user);
+    return analyze(user, this.openings.get(user)!, wallet, this.executions);
   }
   balance(user: string): Wallet {
     const w = this.wallet(user);
@@ -175,7 +204,15 @@ export class SpotEngine {
   }
   deposit(user: string, amount: number) {
     const w = this.wallet(user);
-    w.INR.total = exact(w.INR.total + paise(amount));
+    const change = paise(amount);
+    w.INR.total = exact(w.INR.total + change);
+    this.openings
+      .get(user)!
+      .deposits.push({
+        offset: this.executions.length,
+        time: (this.options.now?.() ?? new Date()).toISOString(),
+        amount: change,
+      });
   }
   snapshot(): Snapshot {
     return {
