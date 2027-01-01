@@ -179,6 +179,7 @@ function session(start: number, simulated: boolean) {
       }
       return [...bars.values()];
     },
+    performance: async () => engine.performance(user),
     account: async () => ({
       balances: engine.balance(user),
       orders: engine.orders(user).map((o) => ({ ...o })),

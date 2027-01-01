@@ -1,3 +1,7 @@
+import { indicators } from "./indicators";
+export { indicators, type StudyBar } from "./indicators";
+import type { PerformanceReport } from "@repo/engine/engine";
+export type { PerformanceReport };
 import type {
   AccountFill,
   Balance,
@@ -38,6 +42,7 @@ export interface Market {
   trades: (s: Symbol) => Promise<Trade[]>;
   candles: (s: Symbol, period: Period) => Promise<Candle[]>;
   account: () => Promise<Account>;
+  performance: () => Promise<PerformanceReport>;
   ledger: (before?: string) => Promise<LedgerPage>;
   timeline: (id: string, before?: string) => Promise<TimelinePage>;
   status: () => Promise<Health>;
@@ -90,6 +95,7 @@ export function connect(
           "/klines?market=" + s + "&interval=" + p,
         )
       ).candles,
+    performance: () => data<PerformanceReport>("/performance", true),
     account: () => data<Account>("/account", true),
     ledger: (before) =>
       call(
@@ -148,21 +154,6 @@ export function quote(symbol: Symbol, book: ClientOrderBook) {
     asks,
     bidShare: bids + asks ? Math.round((bids / (bids + asks)) * 100) : null,
   };
-}
-export function indicators(bars: Candle[]) {
-  let volume = 0,
-    value = 0,
-    rolling = 0;
-  return bars.map((bar, i) => {
-    volume += bar.volume;
-    value += ((bar.high + bar.low + bar.close) / 3) * bar.volume;
-    rolling += bar.close - (bars[i - 10]?.close ?? 0);
-    return {
-      ...bar,
-      sma10: i >= 9 ? +(rolling / 10).toFixed(2) : null,
-      vwap: volume ? +(value / volume).toFixed(2) : null,
-    };
-  });
 }
 type Edit = { kind: "order"; ticket: Ticket } | { kind: "cancel"; id: string };
 const idPattern = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i;
@@ -247,8 +238,12 @@ export const commands = [
   ["quote AXIS", "Best prices, spread and imbalance"],
   ["depth TATA", "Bids and asks, best price first"],
   ["tape AXIS", "Most recent 80 trades"],
-  ["chart AXIS 1h", "OHLCV, SMA 10 and estimated VWAP"],
+  ["chart AXIS 1h", "OHLCV, SMA, VWAP, RSI, MACD and Bollinger Bands"],
   ["funds", "Cash and inventory holds"],
+  ["performance", "Equity, profit, drawdown and execution statistics"],
+  ["positions", "Marked holdings and weighted average costs"],
+  ["journal", "Private fill journal and realized profit"],
+  ["equity", "Equity curve and deposit-adjusted returns"],
   ["portfolio", "Inventory marked to the last trade"],
   ["orders open", "Working orders. Omit open for all"],
   ["fills", "Private executions and roles"],
@@ -425,6 +420,20 @@ export async function run(
   }
   if (extra || (arg && !(title === "orders" && arg === "open")))
     throw Error("Unexpected argument. Type help.");
+  if (["performance", "positions", "journal", "equity"].includes(title)) {
+    const r = await m.performance();
+    return {
+      title,
+      rows:
+        title === "performance"
+          ? [r.summary]
+          : title === "journal"
+            ? r.journal
+            : title === "equity"
+              ? r.curve
+              : r.holdings,
+    };
+  }
   if (title === "verify") return verifyWallet(m);
   if (title === "markets")
     return {
