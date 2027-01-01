@@ -1,3 +1,4 @@
+import SimulationNotice from "@/components/simulation-notice";
 import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
@@ -46,7 +47,10 @@ export default function RootLayout({
   return (
     <html lang="en" className={`${sans.variable} ${mono.variable} antialiased`}>
       <body>
-        <AuthContextProvider>{children}</AuthContextProvider>
+        <AuthContextProvider>
+          <SimulationNotice />
+          {children}
+        </AuthContextProvider>
         <Toaster theme="dark" richColors closeButton />
       </body>
     </html>

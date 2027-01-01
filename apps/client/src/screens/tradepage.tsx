@@ -619,9 +619,7 @@ function TradePanel({
           <span>Virtual funds only · Prices in {currency}</span>
           <Link
             className="text-link"
-            href={
-              asset === "AXIS" ? "/console?view=cex" : "/console?view=cex-tata"
-            }
+            href={"/console?view=depth&symbol=" + asset}
           >
             View {asset} depth in terminal <ArrowUpRight size={14} />
           </Link>
