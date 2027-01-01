@@ -40,6 +40,8 @@ export function execute(
         return ok(engine.trades(cmd.data.market, cmd.data.limit));
       case "get_depth":
         return ok(engine.depth(cmd.data.symbol.split("-")[1] as OrderBookKey));
+      case "get_performance":
+        return ok(engine.performance(cmd.data.userId));
       case "get_account": {
         const { userId } = cmd.data;
         return ok({

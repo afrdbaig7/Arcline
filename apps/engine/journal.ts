@@ -298,6 +298,7 @@ export class Exchange {
       if (
         (cmd.type === "get_user_balance" ||
           cmd.type === "get_account" ||
+          cmd.type === "get_performance" ||
           cmd.type === "create_order" ||
           cmd.type === "add_user_balance") &&
         !state.engine.hasWallet(cmd.data.userId)
