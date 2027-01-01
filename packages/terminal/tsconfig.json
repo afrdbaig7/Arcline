@@ -3,6 +3,7 @@
   "compilerOptions": { "resolveJsonModule": true },
   "include": [
     "*.ts",
+    "../../scripts/backtest.ts",
     "../../scripts/simulate.ts",
     "../../scripts/liquidity.ts",
     "../../scripts/verify-simulation.ts"

@@ -6,6 +6,7 @@
     ".": "./index.ts",
     "./ports.json": "./ports.json",
     "./sandbox": "./sandbox.ts",
+    "./backtest": "./backtest.ts",
     "./simulation": "./simulation.ts"
   },
   "dependencies": {
