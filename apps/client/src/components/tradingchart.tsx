@@ -1,8 +1,11 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { indicators, type StudyBar } from "@repo/terminal";
+import { Studies, type Oscillator } from "./studies";
+import { useMemo, useEffect, useRef, useState } from "react";
 import {
   AreaSeries,
+  LineSeries,
   HistogramSeries,
   CandlestickSeries,
   ColorType,
@@ -39,8 +42,16 @@ export default function TradingChart({
   const [expanded, setExpanded] = useState(false);
   const [hover, setHover] = useState<ChartBar>();
   const candle = hover ?? chartData.at(-1);
-  const seriesKey = line ? "area" : "candles";
-  const update = useRef<(rows: ChartBar[]) => void>(() => {});
+  const [bands, toggleBands] = useState(false),
+    [oscillator, select] = useState<Oscillator>(null);
+  const study = useMemo(
+    () => indicators(chartData.map((b) => ({ ...b, timestamp: b.time }))),
+    [chartData],
+  );
+  const seriesKey = (line ? "area" : "candles") + String(bands) + oscillator;
+  const update = useRef<(rows: ChartBar[], study: StudyBar[]) => void>(
+    () => {},
+  );
   useEffect(() => {
     function escape(e: KeyboardEvent) {
       if (e.key === "Escape") setExpanded(false);
@@ -105,7 +116,72 @@ export default function TradingChart({
         })
       : null;
     let data: ChartBar[] = [];
-    update.current = (rows) => {
+    function overlay(
+      key: "bbUpper" | "bbMiddle" | "bbLower" | "macd" | "signal" | "rsi14",
+      color: string,
+      pane = 0,
+    ) {
+      const series = chart.addSeries(
+        LineSeries,
+        {
+          color,
+          lineWidth: 1,
+          lastValueVisible: false,
+          priceLineVisible: false,
+        },
+        pane,
+      );
+      if (key === "rsi14")
+        for (const n of [30, 70])
+          series.createPriceLine({
+            price: n,
+            color: "#ffffff40",
+            lineWidth: 1,
+            axisLabelVisible: false,
+          });
+      return (study: StudyBar[]) =>
+        series.setData(
+          study.flatMap((b) =>
+            b[key] === null ? [] : [{ time: b.timestamp, value: b[key] }],
+          ),
+        );
+    }
+    const layers = bands
+      ? [
+          overlay("bbUpper", "#7ad3ff"),
+          overlay("bbMiddle", "#7ad3ff88"),
+          overlay("bbLower", "#7ad3ff"),
+        ]
+      : [];
+    if (oscillator === "rsi14") layers.push(overlay("rsi14", "#ceadff", 1));
+    if (oscillator === "macd") {
+      const histogram = chart.addSeries(
+        HistogramSeries,
+        { lastValueVisible: false, priceLineVisible: false },
+        1,
+      );
+      layers.push(
+        (study) =>
+          histogram.setData(
+            study.flatMap((b) =>
+              b.histogram === null
+                ? []
+                : [
+                    {
+                      time: b.timestamp,
+                      value: b.histogram,
+                      color: b.histogram < 0 ? "#ff738287" : "#50dea387",
+                    },
+                  ],
+            ),
+          ),
+        overlay("macd", "#ceadff", 1),
+        overlay("signal", "#ffbf6d", 1),
+      );
+    }
+    if (oscillator) chart.panes()[1]?.setStretchFactor(0.4);
+    update.current = (rows, study) => {
+      for (const updateLayer of layers) updateLayer(study);
       data = rows;
       volume.setData(
         rows.map((row) => ({
@@ -131,10 +207,10 @@ export default function TradingChart({
       ),
     );
     return () => chart.remove();
-  }, [line, interval]);
+  }, [line, interval, bands, oscillator]);
   useEffect(() => {
-    update.current(chartData);
-  }, [chartData, line, interval]);
+    update.current(chartData, study);
+  }, [chartData, study, line, interval, bands, oscillator]);
 
   return (
     <section
@@ -179,6 +255,16 @@ export default function TradingChart({
           {expanded ? <Minimize2 size={16} /> : <Maximize2 size={16} />}
         </button>
       </header>
+      <Studies
+        bands={bands}
+        toggle={() => toggleBands(!bands)}
+        oscillator={oscillator}
+        select={select}
+        bar={
+          hover ? study.find((b) => b.timestamp === hover.time) : study.at(-1)
+        }
+        count={study.length}
+      />
       {candle && (
         <div className={styles.ohlc}>
           {(["open", "high", "low", "close"] as const).map((field) => (

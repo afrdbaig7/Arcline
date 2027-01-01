@@ -1,3 +1,4 @@
+import { Studies, type Oscillator } from "@/components/studies";
 import { useEffect, useRef, useState } from "react";
 import { ChartCandlestick, ChartSpline } from "lucide-react";
 import { indicators, periods, type Period } from "@repo/terminal";
@@ -53,6 +54,8 @@ export function Chart({
 }) {
   const box = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(800);
+  const [bands, toggleBands] = useState(false),
+    [oscillator, select] = useState<Oscillator>(null);
   const [hover, inspect] = useState<number | null>(null);
   const [candles, toggle] = useState(!initialArea),
     [sma, setSma] = useState(true),
@@ -86,6 +89,7 @@ export function Chart({
     ...bars.map((b) =>
       Math.min(
         b.low,
+        bands && b.bbLower !== null ? b.bbLower : Infinity,
         (sma && b.sma10) || Infinity,
         (vwap && b.vwap) || Infinity,
       ),
@@ -93,14 +97,21 @@ export function Chart({
   );
   const high = Math.max(
     ...bars.map((b) =>
-      Math.max(b.high, (sma && b.sma10) || 0, (vwap && b.vwap) || 0),
+      Math.max(
+        b.high,
+        bands && b.bbUpper !== null ? b.bbUpper : -Infinity,
+        (sma && b.sma10) || 0,
+        (vwap && b.vwap) || 0,
+      ),
     ),
   );
   const span = Math.max(0.2, high - lo) * 1.2,
     min = (high + lo - span) / 2;
   const y = (n: number) => 216 - ((n - min) / span) * 204;
   const volume = Math.max(1, ...bars.map((b) => b.volume));
-  const line = (key: "vwap" | "sma10" | "close") =>
+  const line = (
+    key: "vwap" | "sma10" | "close" | "bbUpper" | "bbLower" | "bbMiddle",
+  ) =>
     bars
       .flatMap((b, i) => (b[key] == null ? [] : [x(i) + "," + y(b[key])]))
       .join(" ");
@@ -111,6 +122,23 @@ export function Chart({
         ? { hour: "2-digit", minute: "2-digit", day: "numeric", month: "short" }
         : { day: "numeric", month: "short" },
     );
+  const extent =
+    oscillator === "rsi14"
+      ? 1
+      : Math.max(
+          0.0001,
+          ...bars.flatMap((b) => [
+            Math.abs(b.macd ?? 0),
+            Math.abs(b.signal ?? 0),
+            Math.abs(b.histogram ?? 0),
+          ]),
+        );
+  const level = (n: number) =>
+    oscillator === "rsi14" ? 385 - n : 335 - (48 * n) / extent;
+  const oscillatorLine = (key: "rsi14" | "macd" | "signal") =>
+    bars
+      .flatMap((b, i) => (b[key] === null ? [] : [x(i) + "," + level(b[key])]))
+      .join(" ");
   const count = Math.max(1, Math.floor(plot / 128));
   return (
     <>
@@ -159,6 +187,14 @@ export function Chart({
           </button>
         </div>
       </div>
+      <Studies
+        bands={bands}
+        toggle={() => toggleBands(!bands)}
+        oscillator={oscillator}
+        select={select}
+        bar={reading}
+        count={all.length}
+      />
       <div className={c.ohlc}>
         {reading && (
           <>
@@ -182,7 +218,7 @@ export function Chart({
           <div className={c.empty}>Waiting for a trade in this market</div>
         ) : (
           <svg
-            viewBox={`0 0 ${width} 300`}
+            viewBox={`0 0 ${width} ${oscillator ? 412 : 300}`}
             role="img"
             aria-label={`${bars.length} candles with volume. Last close ${price(last.close)}`}
             onPointerMove={(e) =>
@@ -251,7 +287,10 @@ export function Chart({
                     </>
                   )}
                   {i % Math.ceil(length / count) === 0 && (
-                    <text x={Math.min(plot - 78, x(i))} y="292">
+                    <text
+                      x={Math.min(plot - 78, x(i))}
+                      y={oscillator ? 405 : 292}
+                    >
                       {stamp(b.timestamp)}
                     </text>
                   )}
@@ -278,6 +317,75 @@ export function Chart({
                   strokeWidth="2"
                 />
               </>
+            )}
+            {bands &&
+              (["bbUpper", "bbMiddle", "bbLower"] as const).map((k) => (
+                <polyline
+                  key={k}
+                  points={line(k)}
+                  stroke="#74d8ff"
+                  strokeWidth="1.2"
+                  fill="none"
+                  strokeDasharray={k === "bbMiddle" ? "4 3" : undefined}
+                  opacity={k === "bbMiddle" ? 0.6 : 0.88}
+                />
+              ))}
+            {oscillator && (
+              <g
+                aria-label={oscillator === "rsi14" ? "RSI chart" : "MACD chart"}
+              >
+                <rect y={280} width={plot} height={110} fill="#aa89ff06" />
+                {(oscillator === "rsi14" ? [30, 70] : [-extent, 0, extent]).map(
+                  (n) => (
+                    <g key={n}>
+                      <path
+                        d={"M0 " + level(n) + "H" + plot}
+                        stroke="#ffffff30"
+                        strokeDasharray="3 4"
+                      />
+                      <text x={plot + 9} y={level(n) + 3}>
+                        {oscillator === "rsi14" ? n : n.toFixed(2)}
+                      </text>
+                    </g>
+                  ),
+                )}
+                {oscillator === "macd" && (
+                  <>
+                    {bars.map((b, i) =>
+                      b.histogram === null ? null : (
+                        <rect
+                          key={i}
+                          x={x(i) - step * 0.33}
+                          width={step * 0.66}
+                          y={Math.min(level(0), level(b.histogram))}
+                          height={Math.abs(level(b.histogram) - level(0))}
+                          fill={b.histogram < 0 ? "var(--down)" : "var(--up)"}
+                          opacity=".65"
+                        />
+                      ),
+                    )}
+                    <polyline
+                      points={oscillatorLine("signal")}
+                      stroke="#ffbf6d"
+                      strokeWidth="1.5"
+                      fill="none"
+                    />
+                  </>
+                )}
+                <polyline
+                  points={oscillatorLine(oscillator)}
+                  stroke="#c3a5ff"
+                  strokeWidth="1.8"
+                  fill="none"
+                />
+                {(hover !== null || pin !== null) && (
+                  <path
+                    d={"M" + x(selected) + " 280V390"}
+                    stroke="var(--muted)"
+                    strokeDasharray="3 4"
+                  />
+                )}
+              </g>
             )}
             {sma && (
               <polyline

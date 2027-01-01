@@ -1,0 +1,50 @@
+.controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  padding: 6px 14px;
+  border-bottom: 1px solid var(--subtle);
+  color: var(--muted);
+  font: 11px var(--mono);
+}
+.controls button {
+  font: 500 11px var(--mono);
+  border-radius: 5px;
+  padding: 5px 9px;
+  white-space: nowrap;
+  background: #ffffff06;
+}
+.controls button[aria-pressed="true"] {
+  background: #bea3ff22;
+  color: #d0b9ff;
+}
+.controls button:first-of-type[aria-pressed="true"] {
+  background: #63d1ff1a;
+  color: #7cdbff;
+}
+.controls span {
+  padding-left: 7px;
+  white-space: nowrap;
+}
+.controls b {
+  font-weight: 500;
+  color: #dfd8ff;
+}
+.controls em {
+  font-style: normal;
+  color: #ffbf6d;
+}
+.controls small {
+  font-size: 11px;
+  color: #c9c3af;
+}
+@media (max-width: 600px) {
+  .controls {
+    padding-inline: 8px;
+    font-size: 10px;
+  }
+  .controls span {
+    padding-left: 3px;
+  }
+}
