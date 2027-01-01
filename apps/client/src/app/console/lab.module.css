@@ -1,0 +1,371 @@
+.lab {
+  --lilac: #c8b5ff;
+  --tint: #b899ff1c;
+  padding: 15px 18px 10px;
+  margin-bottom: 12px;
+  border-radius: 15px;
+  border: 1px solid #bea6ff42;
+  background:
+    radial-gradient(ellipse at 0 0, #ae8bff12, transparent 56%),
+    linear-gradient(125deg, #181621, #101115 90%);
+  color: #b6b4bd;
+  font-size: 13px;
+}
+.row,
+.title,
+.controls,
+.clock,
+.metrics,
+.inputs,
+.checks,
+.checks label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.row {
+  justify-content: space-between;
+}
+.title > svg,
+.metrics button,
+.config label input:focus,
+.clock > span {
+  color: var(--lilac);
+}
+.title h2 {
+  font-size: 17px;
+  letter-spacing: -0.03em;
+  color: #f8f5ff;
+  font-weight: 570;
+}
+.light {
+  font: 11px var(--mono);
+  display: inline-flex;
+  gap: 7px;
+  align-items: center;
+  padding: 4px 9px;
+  background: #ffffff08;
+  border-radius: 18px;
+}
+.light:before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 100%;
+  background: currentColor;
+}
+.light[data-live="true"] {
+  color: var(--up);
+  background: #50dea310;
+}
+.light[data-live="true"]:before {
+  animation: signal 1.8s infinite;
+}
+@keyframes signal {
+  35% {
+    box-shadow: 0 0 0 5px #50dea31e;
+  }
+  75% {
+    box-shadow: 0 0 0 9px transparent;
+  }
+}
+.controls {
+  gap: 6px;
+}
+.controls button,
+.controls select,
+.lab .play,
+.metrics button {
+  min-height: 31px;
+  font-size: 12px;
+  border-radius: 7px;
+  padding-inline: 10px;
+}
+.controls button,
+.controls select {
+  border: 1px solid #ffffff14;
+  background: #ffffff06;
+  color: #e0dde8;
+}
+.controls select {
+  padding: 0 6px;
+  cursor: pointer;
+  color: var(--lilac);
+  font: 12px var(--mono);
+}
+.controls option {
+  background: #23222c;
+  color: var(--ink);
+}
+.lab .play,
+.lab .play:enabled:hover {
+  background: var(--lilac) !important;
+  color: #191128 !important;
+  font-weight: 650;
+  min-width: 88px;
+}
+.presets,
+.agents {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 7px;
+  margin: 13px 0 8px;
+}
+.lab .presets button {
+  display: flex;
+  justify-content: space-between;
+  padding: 11px 13px;
+  font-size: 13px;
+  border-radius: 9px;
+  min-height: 51px;
+  border: 1px solid #ffffff13;
+  background: #0b0c1080;
+  letter-spacing: -0.02em;
+}
+.presets svg {
+  width: clamp(29px, 3.25vw, 54px);
+  color: #aaa2c9;
+  opacity: 0.72;
+}
+.lab .presets button[aria-pressed="true"] {
+  box-shadow: inset 0 0 24px #b895ff11;
+  background: #2b243e;
+  border-color: #ae8bff88;
+  color: #ece4ff;
+}
+.presets button[aria-pressed="true"] svg {
+  opacity: 1;
+  color: var(--lilac);
+}
+.clock,
+.metrics {
+  gap: 16px;
+  font-size: 12px;
+}
+.clock b,
+.metrics b {
+  color: var(--ink);
+  font: 500 12px var(--mono);
+}
+.metrics b {
+  padding-left: 3px;
+}
+.clock > div {
+  height: 5px;
+  width: clamp(90px, 15vw, 215px);
+  border-radius: 5px;
+  overflow: hidden;
+  background: #ffffff14;
+}
+.clock i {
+  height: 100%;
+  display: block;
+  background: linear-gradient(100deg, #9870fb, #d6c6ff);
+  transition: width 0.22s linear;
+}
+.metrics button {
+  padding-right: 0;
+}
+.metrics [aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+.agents {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+.agents > div {
+  padding: 12px;
+  background: #fff1;
+  border-radius: 10px;
+}
+.agents [data-active="false"] {
+  opacity: 0.6;
+}
+.agents strong {
+  font-weight: 570;
+  color: white;
+}
+.agents p {
+  font-size: 12px;
+  min-height: 42px;
+  padding-top: 4px;
+}
+.agents b,
+.agents small {
+  font: 12px var(--mono);
+  display: block;
+  margin-top: 6px;
+  color: var(--lilac);
+}
+.agents small {
+  font-size: 11px;
+  color: #c4c0ce;
+}
+.config,
+.caption {
+  padding: 13px 0 9px;
+  margin-top: 12px;
+  border-top: 1px solid #fff1;
+}
+.config {
+  border-bottom: 1px solid #fff1;
+  margin-bottom: 6px;
+}
+.inputs label {
+  display: grid;
+  gap: 5px;
+  font-size: 12px;
+}
+.inputs input {
+  background: #090a0b;
+  border: 1px solid #ffffff20;
+  color: var(--ink);
+  font: 13px var(--mono);
+  border-radius: 6px;
+  padding: 7px;
+  width: 130px;
+}
+.checks {
+  gap: 15px;
+  margin: 15px 0;
+}
+.checks label {
+  color: #ede9f6;
+  gap: 6px;
+  cursor: pointer;
+}
+.checks input {
+  accent-color: var(--lilac);
+}
+.lab [role="alert"] {
+  color: var(--down);
+  padding-top: 12px;
+}
+@media (max-width: 1210px) {
+  .lab .presets button {
+    font-size: 12px;
+    gap: 5px;
+    padding-inline: 8px;
+  }
+  .agents {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+@media (max-width: 1070px) {
+  .presets {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .lab .presets button {
+    min-height: 40px;
+    padding: 8px 12px;
+  }
+  .presets svg {
+    width: 44px;
+  }
+  .clock,
+  .metrics {
+    gap: 10px;
+  }
+}
+@media (max-width: 745px) {
+  .lab {
+    padding: 12px 10px 8px;
+  }
+  .title h2 {
+    font-size: 16px;
+  }
+  .clock,
+  .metrics,
+  .controls {
+    width: 100%;
+    justify-content: space-between;
+    gap: 3px;
+  }
+  .controls button,
+  .controls select,
+  .lab .play {
+    padding-inline: 7px;
+    min-height: 34px;
+  }
+  .lab .play {
+    min-width: 74px;
+  }
+  .lab .presets button {
+    flex-direction: column-reverse;
+    justify-content: center;
+    font-size: 11px;
+    white-space: normal;
+    line-height: 1.12;
+    padding: 6px 2px;
+    min-height: 55px;
+  }
+  .presets {
+    gap: 5px;
+    margin-bottom: 13px;
+  }
+  .presets svg {
+    width: 37px;
+  }
+  .clock > div {
+    flex: 1;
+    margin: 0 8px;
+  }
+  .metrics,
+  .clock,
+  .metrics b,
+  .clock b,
+  .metrics button {
+    font-size: 11px;
+  }
+  .metrics button {
+    padding: 0;
+  }
+  .agents {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .inputs label {
+    min-width: 0;
+    flex: 1;
+  }
+  .inputs input {
+    max-width: 100%;
+    min-width: 0;
+  }
+  .checks {
+    gap: 8px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .light[data-live="true"]:before {
+    animation: none;
+  }
+  .clock i {
+    transition: none;
+  }
+}
+
+@media (max-width: 365px) {
+  .controls button:first-child span {
+    display: none;
+  }
+  .clock,
+  .metrics,
+  .metrics b,
+  .metrics button {
+    font-size: 10px;
+  }
+  .title {
+    gap: 6px;
+  }
+  .title h2 {
+    font-size: 14px;
+  }
+  .controls button,
+  .controls select,
+  .lab .play {
+    padding-inline: 6px;
+  }
+  .light {
+    font-size: 10px;
+  }
+}
