@@ -14,6 +14,7 @@
       "name": "client",
       "version": "0.1.0",
       "dependencies": {
+        "@repo/terminal": "workspace:*",
         "axios": "^1.16.1",
         "lightweight-charts": "^5.2.0",
         "lucide-react": "^1.21.0",
@@ -163,6 +164,16 @@
       },
       "peerDependencies": {
         "typescript": "^5",
+      },
+    },
+    "packages/terminal": {
+      "name": "@repo/terminal",
+      "dependencies": {
+        "@repo/common": "workspace:*",
+        "@repo/engine": "workspace:*",
+      },
+      "devDependencies": {
+        "@types/bun": "latest",
       },
     },
     "packages/typescript-config": {
@@ -463,6 +474,8 @@
     "@repo/eslint-config": ["@repo/eslint-config@workspace:packages/eslint-config"],
 
     "@repo/redis": ["@repo/redis@workspace:packages/redis"],
+
+    "@repo/terminal": ["@repo/terminal@workspace:packages/terminal"],
 
     "@repo/typescript-config": ["@repo/typescript-config@workspace:packages/typescript-config"],
 

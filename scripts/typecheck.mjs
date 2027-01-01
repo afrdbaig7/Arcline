@@ -7,6 +7,7 @@ for (const app of [
   "apps/http",
   "apps/db-worker",
   "apps/ws",
+  "packages/terminal",
   "apps/client",
 ]) {
   const result = spawnSync(
