@@ -184,7 +184,7 @@ export type RedisQueueData =
       responseGroup: string;
     }
   | {
-      type: "get_user_balance" | "get_account";
+      type: "get_user_balance" | "get_account" | "get_performance";
       data: { userId: string };
       clientId: string;
       responseStream: string;
@@ -202,6 +202,7 @@ export type EngineCommandType =
   | "create_order"
   | "get_depth"
   | "get_account"
+  | "get_performance"
   | "get_user_balance"
   | "get_order"
   | "get_orders"
