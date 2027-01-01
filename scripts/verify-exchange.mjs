@@ -436,6 +436,46 @@ export async function verifyExchange(ports, controls) {
     );
     assert.equal((await fetch(base + "/account")).status, 401);
     const { data: account } = await api("/account", undefined, buyer);
+    assert.equal((await fetch(base + "/performance")).status, 401);
+    const response = await fetch(base + "/performance?userId=ignored", {
+      headers: { Authorization: "Bearer " + buyer },
+    });
+    assert.equal(response.status, 200);
+    assert.match(response.headers.get("cache-control"), /no-store/);
+    const { data: analytics } = await response.json();
+    assert.equal(analytics.summary.cash, account.balances.INR.total);
+    assert.equal(analytics.summary.fillCount, account.fills.length);
+    assert.equal(analytics.summary.sweepCost, 3);
+    assert.equal(analytics.summary.winRate, null);
+    assert.deepEqual(
+      analytics.journal.map((r) => r.id),
+      account.fills.map((f) => f.id).reverse(),
+    );
+    assert.ok(
+      analytics.journal.every(
+        (f) =>
+          f.side === "BUY" && account.orders.some((o) => o.id === f.orderId),
+      ),
+    );
+    assert.doesNotMatch(
+      JSON.stringify(analytics),
+      /userId|makerId|takerId|requestKey|takerOrderId|makerOrderId/,
+    );
+    const other = await terminal("journal", seller);
+    assert.ok(
+      other.length &&
+        other.every(
+          (f) =>
+            f.side === "SELL" &&
+            !account.orders.some((o) => o.id === f.orderId),
+        ),
+    );
+    assert.deepEqual(await terminal("positions", buyer), analytics.holdings);
+    assert.deepEqual(await terminal("performance", buyer), [analytics.summary]);
+    assert.deepEqual(await terminal("equity", buyer), analytics.curve);
+    console.log(
+      "Portfolio report, private execution history, CLI and wallet agree.",
+    );
     for (const [path, field] of [
       ["/balance", "balances"],
       ["/orders", "orders"],

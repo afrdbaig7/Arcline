@@ -21,6 +21,7 @@ export async function verifyRecovery({
     seller: await read("/balance", seller),
     orders: await read("/orders"),
     fills: await read("/fills"),
+    performance: await read("/performance"),
     axis: (await api("/depth/INR-AXIS")).orderbookToSend,
     tata: (await api("/depth/INR-TATA")).orderbookToSend,
   });
@@ -69,6 +70,12 @@ export async function verifyRecovery({
   );
   const before = await inspect();
   assert.equal(before.buyer.INR.locked, 306.15);
+  assert.equal(before.performance.summary.deposits, 20000);
+  assert.equal(before.performance.summary.reservedCash, 306.15);
+  assert.equal(
+    before.performance.summary.profit,
+    before.performance.curve.at(-1).profit,
+  );
   assert.equal(
     before.buyer.INR.total,
     Math.round((prior.INR.total + 20000 - 204.1) * 100) / 100,
