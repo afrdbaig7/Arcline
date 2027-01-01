@@ -12,7 +12,7 @@ import { getSingleOrder } from "./routes/get-single-order";
 import { getSymbolDepth } from "./routes/get-symbol-depth";
 import { getOrders } from "./routes/get-orders";
 import { getFills } from "./routes/get-fills";
-import { getBalance, getAccount } from "./routes/get-balance";
+import { getBalance, getAccount, getPerformance } from "./routes/get-balance";
 import { getTrades } from "./routes/get-trades";
 import { addBalance } from "./routes/add-balance";
 import { getKlines } from "./routes/get-klines";
@@ -68,6 +68,7 @@ app.get("/fills", auth, getFills);
 
 app.get("/balance", auth, getBalance);
 app.get("/account", auth, getAccount);
+app.get("/performance", auth, getPerformance);
 app.get("/ledger", auth, getLedger);
 
 app.get("/klines", getKlines);
