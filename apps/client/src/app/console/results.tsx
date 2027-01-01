@@ -4,9 +4,9 @@ import { Download, X } from "lucide-react";
 import { price } from "./chart";
 import c from "./terminal.module.css";
 
-function download(rows: Row[], format: string) {
+export function download(rows: Row[], format: string, report?: unknown) {
   const file = new Blob(
-    [format === "csv" ? csv(rows) : JSON.stringify(rows, null, 2)],
+    [format === "csv" ? csv(rows) : JSON.stringify(report ?? rows, null, 2)],
     { type: format === "csv" ? "text/csv" : "application/json" },
   );
   const link = document.createElement("a");

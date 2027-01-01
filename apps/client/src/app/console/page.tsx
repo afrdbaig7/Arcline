@@ -21,6 +21,7 @@ export default async function ConsolePage({
         view={
           view === "orders" ||
           view === "funds" ||
+          view === "portfolio" ||
           view === "depth" ||
           view === "simulation"
             ? view

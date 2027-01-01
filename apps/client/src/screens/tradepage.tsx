@@ -617,6 +617,14 @@ function TradePanel({
         </div>
         <div className={styles.bottom}>
           <span>Virtual funds only · Prices in {currency}</span>
+          {hydrated && isLoggedIn && (
+            <Link
+              className="text-link"
+              href={"/console?view=portfolio&symbol=" + asset}
+            >
+              Portfolio analytics <ArrowUpRight size={14} />
+            </Link>
+          )}
           <Link
             className="text-link"
             href={"/console?view=depth&symbol=" + asset}

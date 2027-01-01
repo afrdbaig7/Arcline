@@ -55,6 +55,12 @@ const pages = [
     icon: Layers,
   },
   {
+    name: "Portfolio analytics",
+    detail: "Profit, drawdown, exposure and executions",
+    href: "/console?view=portfolio",
+    icon: Wallet,
+  },
+  {
     name: "My orders",
     detail: "Order history",
     href: "/console?view=orders",

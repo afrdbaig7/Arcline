@@ -723,3 +723,27 @@
     transition: none !important;
   }
 }
+
+.views {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0 0 12px;
+  gap: 8px;
+  border-bottom: 1px solid var(--stroke);
+  padding-bottom: 9px;
+}
+.views small {
+  font: 11px var(--mono);
+  color: var(--muted);
+}
+.views button[aria-pressed="true"] {
+  color: var(--acid);
+  background: #c1fa5812;
+}
+@media (max-width: 600px) {
+  .views small {
+    font-size: 10px;
+    text-align: right;
+  }
+}

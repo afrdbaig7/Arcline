@@ -31,12 +31,13 @@ import { useHydrated } from "@/components/use-hydrated";
 import { HTTP_URL, sharedSimulation } from "@/utils";
 import { Chart, price, Spark } from "./chart";
 import { useFeed, type Snapshot } from "./feed";
+import { Portfolio } from "./portfolio";
 import { Results, Review, type Draft } from "./results";
 import c from "./terminal.module.css";
 
 type Props = {
   initial: Symbol;
-  view?: "orders" | "funds" | "depth" | "simulation";
+  view?: "portfolio" | "orders" | "funds" | "depth" | "simulation";
 };
 export default function Terminal(props: Props) {
   const auth = useAuth(),
@@ -54,7 +55,9 @@ export default function Terminal(props: Props) {
     choice ??
     (props.view === "simulation"
       ? "Simulation"
-      : token || props.view || (hydrated && sharedSimulation)
+      : token ||
+          (props.view && props.view !== "portfolio") ||
+          (hydrated && sharedSimulation)
         ? "Exchange"
         : "Sandbox");
   const local = mode !== "Exchange";
@@ -175,6 +178,7 @@ function Desk({
           simulation: undefined,
         },
   );
+  const [showPortfolio, show] = useState(view === "portfolio");
   const [asset, setAsset] = useState(initial),
     [period, setPeriod] = useState<Period>(simulation ? "1m" : "1h"),
     [revision, refresh] = useState(0);
@@ -355,305 +359,363 @@ function Desk({
           restart={restart}
         />
       )}
-      <div className={c.strip}>
-        {symbols.map((s) => (
-          <Instrument
-            key={s}
-            s={s}
-            live={frame?.[s]}
-            selected={asset === s}
-            choose={() => switchMarket(s)}
-          />
-        ))}
-        <div className={c.wallet}>
-          <Wallet size={17} />
-          <span>Available INR</span>
-          <b>₹{price(cash ? cash.total - cash.locked : null)}</b>
+      <div className={c.views}>
+        <div className={c.tabs}>
+          <button aria-pressed={!showPortfolio} onClick={() => show(false)}>
+            Market
+          </button>
+          <button
+            aria-pressed={showPortfolio}
+            disabled={busy || !!draft}
+            onClick={() => show(true)}
+          >
+            Portfolio
+          </button>
         </div>
+        <small>
+          {simulation
+            ? "Private simulation"
+            : local
+              ? "Sandbox wallet"
+              : "Paper account"}{" "}
+          · {asset} / INR
+        </small>
       </div>
-      <form
-        className={c.command}
-        onSubmit={(e) => {
-          e.preventDefault();
-          void execute(line);
-        }}
-      >
-        <ChevronRight size={20} />
-        <input
-          aria-label="Console command"
-          autoComplete="off"
-          spellCheck={false}
-          value={line}
-          disabled={busy}
-          ref={input}
-          placeholder={`buy ${asset} 2 market`}
-          onChange={(e) => {
-            write(e.target.value);
-            review(undefined);
-            report("");
-            cursor.current = -1;
-          }}
-          onKeyDown={(e) => {
-            if (e.key === "Escape") {
-              prepare("");
-              input.current?.blur();
-            }
-            if (e.key === "ArrowUp" || e.key === "ArrowDown") {
-              e.preventDefault();
-              cursor.current = Math.max(
-                -1,
-                Math.min(
-                  history.current.length - 1,
-                  cursor.current + (e.key === "ArrowUp" ? 1 : -1),
-                ),
-              );
-              write(history.current[cursor.current] ?? "");
-              review(undefined);
-            }
-          }}
-        />
-        <kbd>/</kbd>
-        <button
-          type="button"
-          aria-label="Command guide"
-          title="Command guide"
-          disabled={busy}
-          onClick={() => execute("help")}
-        >
-          <BookOpen size={16} />
-          <span>Commands</span>
-        </button>
-        <button className={c.primary} disabled={busy || !line.trim()}>
-          {busy ? "…" : "Run"}
-          <CornerDownLeft size={14} />
-        </button>
-      </form>
-      {draft && (
-        <Review
-          draft={draft}
-          busy={busy}
-          close={() => review(undefined)}
-          confirm={() => execute(draft.line, draft)}
-        />
-      )}
-      {(warning || error) && (
-        <div role="alert" className={c.error}>
-          {error || warning}
-        </div>
-      )}
-      <div className={c.grid}>
-        <section className={c.panel}>
-          <div className={c.market}>
-            <div>
-              <h2>
-                {asset} <span>/ INR</span>
-              </h2>
-              <strong key={stats?.last}>₹{price(stats?.last)}</strong>
-            </div>
-            <button
-              className={c.bell}
-              aria-label="Price alert"
-              aria-pressed={!!rule || arming}
-              onClick={() => arm(!arming)}
-            >
-              <Bell size={16} />
-              {rule && price(rule.target)}
-            </button>
-            <button
-              disabled={busy}
-              className={c.buy}
-              onClick={() => prepare("buy " + asset + " 2 market")}
-            >
-              Buy
-            </button>
-            <button
-              disabled={busy}
-              className={c.sell}
-              onClick={() => prepare("sell " + asset + " 2 market")}
-            >
-              Sell
-            </button>
-          </div>
-          {arming && (
-            <form
-              className={c.alert}
-              onSubmit={(e) => {
-                e.preventDefault();
-                const target = Number(
-                  new FormData(e.currentTarget).get("target"),
-                );
-                if (!stats?.last || stats.last === target) {
-                  toast.error("Choose a target above or below the last trade.");
-                  return;
-                }
-                setAlerts({
-                  ...alerts,
-                  [asset]: { target, above: target > stats.last },
-                });
-                arm(false);
-              }}
-            >
-              <label>
-                Alert at ₹{" "}
-                <input
-                  required
-                  name="target"
-                  type="number"
-                  min=".01"
-                  step=".01"
-                  aria-label="Target price"
-                  defaultValue={rule?.target}
-                />
-              </label>
-              <button>Set alert</button>
-              {rule && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setAlerts({ ...alerts, [asset]: undefined });
-                    arm(false);
-                  }}
-                >
-                  Clear
-                </button>
-              )}
-            </form>
-          )}
-          <Chart
-            initialArea={!!simulation}
-            key={asset + period}
-            history={frame?.period === period ? (data?.bars ?? []) : []}
-            period={period}
-            onPeriod={(p) => {
-              setPeriod(p);
-              setPin(null);
+      {showPortfolio ? (
+        local || token ? (
+          <Portfolio
+            market={market}
+            stamp={frame?.time}
+            asset={asset}
+            settings={settings}
+            trade={(s) => {
+              switchMarket(s);
+              show(false);
             }}
-            pin={pin}
-            onUnpin={() => setPin(null)}
-          />
-        </section>
-        <section className={c.panel}>
-          <div className={c.tools}>
-            <div className={c.tabs}>
-              <button aria-pressed={!tape} onClick={() => showTape(false)}>
-                Order book
-              </button>
-              <button aria-pressed={tape} onClick={() => showTape(true)}>
-                Tape
-              </button>
-            </div>
-            <Radio size={15} className={warning ? c.red : c.green} />
-          </div>
-          <div className={c.ladder}>
-            <div className={c.head}>
-              <span>Price ₹</span>
-              <span>Units</span>
-              <span>{tape ? "Time" : "Value ₹"}</span>
-            </div>
-            {tape ? (
-              <div className={c.tape}>
-                {frame?.asset === asset &&
-                  frame.tape
-                    .slice()
-                    .reverse()
-                    .map((t) => (
-                      <button
-                        className={c.level}
-                        key={t.id}
-                        onClick={() =>
-                          setPin(new Date(t.createdAt).getTime() / 1000)
-                        }
-                        title="Locate on chart"
-                      >
-                        <span className={t.side === "BUY" ? c.green : c.red}>
-                          {price(t.price)}
-                        </span>
-                        <span>{t.qty}</span>
-                        <span>
-                          {new Date(t.createdAt).toLocaleTimeString("en-GB")}
-                        </span>
-                      </button>
-                    ))}
-                {!frame?.tape.length && (
-                  <div className={c.empty}>No trades yet</div>
-                )}
-              </div>
-            ) : (
-              <>
-                {asks.length ? (
-                  levels(asks, true)
-                ) : (
-                  <div className={c.empty}>No asks</div>
-                )}
-                <div className={c.spread}>
-                  Spread <b>₹{price(stats?.spread)}</b>
-                </div>
-                {bids.length ? (
-                  levels(bids, false)
-                ) : (
-                  <div className={c.empty}>No bids</div>
-                )}
-                {stats?.bidShare != null && (
-                  <div className={c.flow}>
-                    <span className={c.green}>Bids {stats.bidShare}%</span>
-                    <span className={c.red}>{100 - stats.bidShare}% Asks</span>
-                    <div>
-                      <i style={{ width: stats.bidShare + "%" }} />
-                    </div>
-                  </div>
-                )}
-              </>
-            )}
-          </div>
-        </section>
-      </div>
-      <section ref={results} className={c.panel}>
-        <div className={c.tools}>
-          <div className={c.tabs}>
-            {["funds", "orders", "fills", ...(output ? ["output"] : [])].map(
-              (k) => (
-                <button
-                  key={k}
-                  aria-pressed={tab === k}
-                  onClick={() => select(k)}
-                >
-                  {k}
-                </button>
-              ),
-            )}
-            <button disabled={busy} onClick={() => execute("ledger")}>
-              Ledger
-            </button>
-            <button disabled={busy} onClick={() => execute("portfolio")}>
-              Portfolio
-            </button>
-            <button disabled={busy} onClick={() => execute("verify")}>
-              Verify
-            </button>
-          </div>
-          <span className={c.updated}>
-            <ChartNoAxesCombined size={14} />
-            {simulation ? "Simulation" : local ? "Sandbox" : "Exchange"} ·{" "}
-            {frame?.time.toLocaleTimeString("en-GB") ?? "Connecting"}
-          </span>
-        </div>
-        {result ? (
-          <Results
-            key={result.title}
-            output={result}
-            prepare={prepare}
-            onCommand={execute}
           />
         ) : (
           <div className={c.empty}>
-            {!token && !local ? (
-              <Link href="/auth">Sign in for account activity ↗</Link>
-            ) : (
-              "Waiting for account data"
-            )}
+            <Link href="/auth">Sign in to view your portfolio ↗</Link>
           </div>
-        )}
-      </section>
+        )
+      ) : (
+        <>
+          <div className={c.strip}>
+            {symbols.map((s) => (
+              <Instrument
+                key={s}
+                s={s}
+                live={frame?.[s]}
+                selected={asset === s}
+                choose={() => switchMarket(s)}
+              />
+            ))}
+            <div className={c.wallet}>
+              <Wallet size={17} />
+              <span>Available INR</span>
+              <b>₹{price(cash ? cash.total - cash.locked : null)}</b>
+            </div>
+          </div>
+          <form
+            className={c.command}
+            onSubmit={(e) => {
+              e.preventDefault();
+              void execute(line);
+            }}
+          >
+            <ChevronRight size={20} />
+            <input
+              aria-label="Console command"
+              autoComplete="off"
+              spellCheck={false}
+              value={line}
+              disabled={busy}
+              ref={input}
+              placeholder={`buy ${asset} 2 market`}
+              onChange={(e) => {
+                write(e.target.value);
+                review(undefined);
+                report("");
+                cursor.current = -1;
+              }}
+              onKeyDown={(e) => {
+                if (e.key === "Escape") {
+                  prepare("");
+                  input.current?.blur();
+                }
+                if (e.key === "ArrowUp" || e.key === "ArrowDown") {
+                  e.preventDefault();
+                  cursor.current = Math.max(
+                    -1,
+                    Math.min(
+                      history.current.length - 1,
+                      cursor.current + (e.key === "ArrowUp" ? 1 : -1),
+                    ),
+                  );
+                  write(history.current[cursor.current] ?? "");
+                  review(undefined);
+                }
+              }}
+            />
+            <kbd>/</kbd>
+            <button
+              type="button"
+              aria-label="Command guide"
+              title="Command guide"
+              disabled={busy}
+              onClick={() => execute("help")}
+            >
+              <BookOpen size={16} />
+              <span>Commands</span>
+            </button>
+            <button className={c.primary} disabled={busy || !line.trim()}>
+              {busy ? "…" : "Run"}
+              <CornerDownLeft size={14} />
+            </button>
+          </form>
+          {draft && (
+            <Review
+              draft={draft}
+              busy={busy}
+              close={() => review(undefined)}
+              confirm={() => execute(draft.line, draft)}
+            />
+          )}
+          {(warning || error) && (
+            <div role="alert" className={c.error}>
+              {error || warning}
+            </div>
+          )}
+          <div className={c.grid}>
+            <section className={c.panel}>
+              <div className={c.market}>
+                <div>
+                  <h2>
+                    {asset} <span>/ INR</span>
+                  </h2>
+                  <strong key={stats?.last}>₹{price(stats?.last)}</strong>
+                </div>
+                <button
+                  className={c.bell}
+                  aria-label="Price alert"
+                  aria-pressed={!!rule || arming}
+                  onClick={() => arm(!arming)}
+                >
+                  <Bell size={16} />
+                  {rule && price(rule.target)}
+                </button>
+                <button
+                  disabled={busy}
+                  className={c.buy}
+                  onClick={() => prepare("buy " + asset + " 2 market")}
+                >
+                  Buy
+                </button>
+                <button
+                  disabled={busy}
+                  className={c.sell}
+                  onClick={() => prepare("sell " + asset + " 2 market")}
+                >
+                  Sell
+                </button>
+              </div>
+              {arming && (
+                <form
+                  className={c.alert}
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    const target = Number(
+                      new FormData(e.currentTarget).get("target"),
+                    );
+                    if (!stats?.last || stats.last === target) {
+                      toast.error(
+                        "Choose a target above or below the last trade.",
+                      );
+                      return;
+                    }
+                    setAlerts({
+                      ...alerts,
+                      [asset]: { target, above: target > stats.last },
+                    });
+                    arm(false);
+                  }}
+                >
+                  <label>
+                    Alert at ₹{" "}
+                    <input
+                      required
+                      name="target"
+                      type="number"
+                      min=".01"
+                      step=".01"
+                      aria-label="Target price"
+                      defaultValue={rule?.target}
+                    />
+                  </label>
+                  <button>Set alert</button>
+                  {rule && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAlerts({ ...alerts, [asset]: undefined });
+                        arm(false);
+                      }}
+                    >
+                      Clear
+                    </button>
+                  )}
+                </form>
+              )}
+              <Chart
+                initialArea={!!simulation}
+                key={asset + period}
+                history={frame?.period === period ? (data?.bars ?? []) : []}
+                period={period}
+                onPeriod={(p) => {
+                  setPeriod(p);
+                  setPin(null);
+                }}
+                pin={pin}
+                onUnpin={() => setPin(null)}
+              />
+            </section>
+            <section className={c.panel}>
+              <div className={c.tools}>
+                <div className={c.tabs}>
+                  <button aria-pressed={!tape} onClick={() => showTape(false)}>
+                    Order book
+                  </button>
+                  <button aria-pressed={tape} onClick={() => showTape(true)}>
+                    Tape
+                  </button>
+                </div>
+                <Radio size={15} className={warning ? c.red : c.green} />
+              </div>
+              <div className={c.ladder}>
+                <div className={c.head}>
+                  <span>Price ₹</span>
+                  <span>Units</span>
+                  <span>{tape ? "Time" : "Value ₹"}</span>
+                </div>
+                {tape ? (
+                  <div className={c.tape}>
+                    {frame?.asset === asset &&
+                      frame.tape
+                        .slice()
+                        .reverse()
+                        .map((t) => (
+                          <button
+                            className={c.level}
+                            key={t.id}
+                            onClick={() =>
+                              setPin(new Date(t.createdAt).getTime() / 1000)
+                            }
+                            title="Locate on chart"
+                          >
+                            <span
+                              className={t.side === "BUY" ? c.green : c.red}
+                            >
+                              {price(t.price)}
+                            </span>
+                            <span>{t.qty}</span>
+                            <span>
+                              {new Date(t.createdAt).toLocaleTimeString(
+                                "en-GB",
+                              )}
+                            </span>
+                          </button>
+                        ))}
+                    {!frame?.tape.length && (
+                      <div className={c.empty}>No trades yet</div>
+                    )}
+                  </div>
+                ) : (
+                  <>
+                    {asks.length ? (
+                      levels(asks, true)
+                    ) : (
+                      <div className={c.empty}>No asks</div>
+                    )}
+                    <div className={c.spread}>
+                      Spread <b>₹{price(stats?.spread)}</b>
+                    </div>
+                    {bids.length ? (
+                      levels(bids, false)
+                    ) : (
+                      <div className={c.empty}>No bids</div>
+                    )}
+                    {stats?.bidShare != null && (
+                      <div className={c.flow}>
+                        <span className={c.green}>Bids {stats.bidShare}%</span>
+                        <span className={c.red}>
+                          {100 - stats.bidShare}% Asks
+                        </span>
+                        <div>
+                          <i style={{ width: stats.bidShare + "%" }} />
+                        </div>
+                      </div>
+                    )}
+                  </>
+                )}
+              </div>
+            </section>
+          </div>
+          <section ref={results} className={c.panel}>
+            <div className={c.tools}>
+              <div className={c.tabs}>
+                {[
+                  "funds",
+                  "orders",
+                  "fills",
+                  ...(output ? ["output"] : []),
+                ].map((k) => (
+                  <button
+                    key={k}
+                    aria-pressed={tab === k}
+                    onClick={() => select(k)}
+                  >
+                    {k}
+                  </button>
+                ))}
+                <button disabled={busy} onClick={() => execute("ledger")}>
+                  Ledger
+                </button>
+                <button disabled={busy} onClick={() => execute("portfolio")}>
+                  Balances
+                </button>
+                <button disabled={busy} onClick={() => execute("verify")}>
+                  Verify
+                </button>
+              </div>
+              <span className={c.updated}>
+                <ChartNoAxesCombined size={14} />
+                {simulation
+                  ? "Simulation"
+                  : local
+                    ? "Sandbox"
+                    : "Exchange"} ·{" "}
+                {frame?.time.toLocaleTimeString("en-GB") ?? "Connecting"}
+              </span>
+            </div>
+            {result ? (
+              <Results
+                key={result.title}
+                output={result}
+                prepare={prepare}
+                onCommand={execute}
+              />
+            ) : (
+              <div className={c.empty}>
+                {!token && !local ? (
+                  <Link href="/auth">Sign in for account activity ↗</Link>
+                ) : (
+                  "Waiting for account data"
+                )}
+              </div>
+            )}
+          </section>
+        </>
+      )}
     </>
   );
 }
