@@ -24,6 +24,7 @@ The first start builds the website and downloads checksum-verified binaries into
 - Register a demo account for the [trading desk](http://localhost:3000/trade/INR-AXIS). Click an ask to prepare a limit buy or a bid to prepare a limit sell. Review the price and quantity before submitting. Toggle between candlestick and area charts, or expand the chart and press Escape to return.
 - Use **Ledger** on the trading desk to inspect cash, inventory, order holds and releases for both markets.
 - Use Ctrl+K or ⌘K to find a page from the home, desk or console header. Use the arrow keys and Enter to open a result.
+- Review [portfolio analytics and strategy comparisons](docs/portfolio.md) in the Portfolio tab.
 - Open [Arc Console](http://localhost:3000/console) to trade in a sandbox or inspect your paper account. Try [Market simulation](docs/simulation.md) for seeded scenarios and adjustable liquidity.
 - The [legacy console](http://localhost:3000/kite) remains available for sample responses.
 - Stop all demo services with Ctrl+C or `bun run local:stop` in a second terminal.
