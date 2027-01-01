@@ -39,6 +39,7 @@ jobs:
       - run: bun run test
       - run: bun run build
       - run: bun run test:exchange
+      - run: bun run test:simulation
       - name: Check benchmark workloads and invariants
         run: |
           bun run bench --quick
