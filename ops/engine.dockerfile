@@ -9,6 +9,7 @@ COPY apps/engine/package.json apps/engine/package.json
 COPY apps/http/package.json apps/http/package.json
 COPY apps/ws/package.json apps/ws/package.json
 COPY packages/common/package.json packages/common/package.json
+COPY packages/terminal/package.json packages/terminal/package.json
 COPY packages/db/package.json packages/db/package.json
 COPY packages/redis/package.json packages/redis/package.json
 
