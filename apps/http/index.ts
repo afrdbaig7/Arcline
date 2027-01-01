@@ -6,7 +6,7 @@ import cors from "cors";
 import { signup } from "./routes/signup";
 import { signin } from "./routes/signin";
 import { auth } from "./auth";
-import { createOrder } from "./routes/create-order";
+import { createOrder, previewOrder } from "./routes/create-order";
 import { deleteSingleOrder } from "./routes/delete-single-order";
 import { getSingleOrder } from "./routes/get-single-order";
 import { getSymbolDepth } from "./routes/get-symbol-depth";
@@ -50,6 +50,7 @@ app.post("/signin", signin);
 
 app.get("/profile", auth, profile);
 
+app.post("/order/preview", auth, previewOrder);
 app.post("/order", auth, createOrder);
 app.patch("/order/:orderId", auth, createOrder);
 
